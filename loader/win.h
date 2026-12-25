@@ -49,6 +49,7 @@ __declspec(dllimport) HANDLE FindFirstFileW(const WCHAR*, WIN32_FIND_DATAW*);
 __declspec(dllimport) BOOL FindNextFileW(HANDLE, WIN32_FIND_DATAW*);
 __declspec(dllimport) BOOL FindClose(HANDLE);
 __declspec(dllimport) UINT GetPrivateProfileIntW(const WCHAR*, const WCHAR*, int, const WCHAR*);
+__declspec(dllimport) DWORD GetPrivateProfileStringW(const WCHAR*, const WCHAR*, const WCHAR*, WCHAR*, DWORD, const WCHAR*);
 __declspec(dllimport) BOOL VirtualProtect(void*, SIZE_T, DWORD, DWORD*);
 __declspec(dllimport) BOOL FlushInstructionCache(HANDLE, const void*, SIZE_T);
 __declspec(dllimport) HANDLE GetCurrentProcess();

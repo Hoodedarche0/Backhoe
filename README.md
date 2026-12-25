@@ -18,7 +18,7 @@ There is no admin prompt. The loader installs for your Windows account only.
 
 ## Back up and restore saves
 
-Close the game and open **Dirt Town Save Manager** from the desktop or Start menu.
+Close the game, open **Mod Loader for Dirt Town** from the desktop or Start menu, and use the **Saves** tab.
 
 - **Back up my saves now** makes a new dated backup.
 - **Restore the selected backup** puts that one back. It asks first.
@@ -28,14 +28,14 @@ It is hard to go wrong:
 
 - Your current saves are backed up before every restore. To undo a restore, restore the backup marked "Before a restore".
 - The buttons are off while the game is running.
-- If a copy fails or the PC loses power part way, your saves stay as they were, or are put right the next time you open Save Manager.
+- If a copy fails or the PC loses power part way, your saves stay as they were, or are put right the next time you open Mod Loader.
 - Backups are only deleted when you ask, not even by uninstalling.
 
 If Steam asks which saves to keep after a restore, choose the ones on this PC.
 
 Running setup also makes a backup before it changes anything. Backups cover every Steam account on this Windows account: saves, your own sites, progress, paint and settings. Photos, movies and downloaded mods are not included, and a restore leaves them alone. Everything is in `%APPDATA%\Dirt Town Save Backups`.
 
-Copying `version.dll` in by hand does not make a backup or add Save Manager. Use the installer.
+Copying `version.dll` in by hand does not make a backup or add the app. Use the installer.
 
 ## Add a mod
 
@@ -52,7 +52,9 @@ Dirt Town\
       config.ini       <- its settings, if it has any
 ```
 
-The Start menu has a shortcut to the folder. To turn a mod off, put an empty file named `disabled` in its folder.
+The **Mods** tab of the app lists every mod with its version, says whether it is on, and explains what is wrong if it will not load. **Open the mods folder** takes you there.
+
+To turn a mod off, put an empty file named `disabled` in its folder.
 
 Mods are programs with full access to your files. Only install ones you trust, and do not run the game as administrator. See [SECURITY.md](SECURITY.md).
 
@@ -80,7 +82,8 @@ Dirt Town can only use one `version.dll`, so two loaders cannot run together. If
 
 1. Copy `mods/_template`. Give the folder and the `.cpp` file your mod's name.
 2. Write your mod. The whole API is one short header, [`sdk/mod_loader.h`](sdk/mod_loader.h): write to the log, read a setting, and patch the game in memory.
-3. Run `python build.py`. Your mod is in `dist/mods`.
+3. Put your mod's name and version in `mod.ini`. The app and the log show them.
+4. Run `python build.py`. Your mod is in `dist/mods`.
 
 Every patch lists the bytes it expects to find. The loader applies all of a mod's patches or none, and refuses if the game or another mod does not match.
 
@@ -92,11 +95,11 @@ You need Python 3.8+, LLVM and, for the installer, Inno Setup 6.3+:
 winget install LLVM.LLVM
 winget install JRSoftware.InnoSetup
 python build.py
-powershell -ExecutionPolicy Bypass -File save-manager\build.ps1
+powershell -ExecutionPolicy Bypass -File app\build.ps1
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
 ```
 
-The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.5.0` publishes a release.
+The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.6.0` publishes a release.
 
 ## Licence
 

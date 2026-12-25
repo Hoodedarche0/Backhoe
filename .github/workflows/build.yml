@@ -25,8 +25,8 @@ jobs:
           & "C:\Program Files\LLVM\bin\clang++.exe" -std=c++17 -Isdk tests/test_core.cpp -o build/test_core.exe
           if ($LASTEXITCODE) { exit 1 }
           build/test_core.exe
-      - name: Build Save Manager
-        run: ./save-manager/build.ps1
+      - name: Build the app
+        run: ./app/build.ps1
       - name: Build the installer
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"

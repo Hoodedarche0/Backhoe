@@ -21,3 +21,4 @@ EXPORTS
     lstrcmpiW
     LoadLibraryExW
     Sleep
+    GetPrivateProfileStringW

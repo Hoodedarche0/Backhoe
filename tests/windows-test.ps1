@@ -67,16 +67,23 @@ New-Item "$game\mods\test-mod\disabled" -ItemType File | Out-Null
 Check 'a disabled mod stays off' ((Play) -eq 4)
 Remove-Item "$game\mods\test-mod\disabled"
 
+Remove-Item "$game\mods\mod-loader.log"; Play | Out-Null
+Check 'the log shows the mod version' ((Get-Content "$game\mods\mod-loader.log") -contains 'test-mod 1.2.3: active')
+$programs = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town"
+$desktop = [Environment]::GetFolderPath('Desktop')
+Set-Content "$programs\DirtTownSaveManager.exe" 'from 0.4.0'
+Set-Content "$desktop\Dirt Town Save Manager.lnk" 'from 0.4.0'
 Check 'installing again over the top succeeds' ((Run $setup $quiet) -eq 0)
+Check 'the old Save Manager app and shortcut are replaced' (-not (Test-Path "$programs\DirtTownSaveManager.exe") -and -not (Test-Path "$desktop\Dirt Town Save Manager.lnk"))
 Check 'and makes a second backup, keeping the first' (@(Get-ChildItem $backups).Count -eq 2 -and (Test-Path $copy[0].FullName))
 Check 'the set-aside loader is still the original' ((Get-Content "$game\version.dll.before-mod-loader") -like 'pretend*')
 
-# ---- Save Manager
-$app = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town\DirtTownSaveManager.exe"
+# ---- The app
+$app = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town\ModLoader.exe"
 $live = "$data\1234"
 function NoLeftovers { return -not (Test-Path "$data.restoring") -and -not (Test-Path "$data.replaced") }
 function Names { return @(Get-ChildItem $backups -Directory | Sort-Object Name | ForEach-Object Name) }
-Check 'Save Manager is installed, with a desktop shortcut' ((Test-Path $app) -and (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Dirt Town Save Manager.lnk"))
+Check 'the app is installed, with a desktop shortcut' ((Test-Path $app) -and (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Mod Loader for Dirt Town.lnk"))
 
 $before = Names
 Check 'its backup works' ((Run $app '--backup') -eq 0)
@@ -138,9 +145,25 @@ $count = (Names).Count
 Check 'a backup cannot be deleted twice' ((Run $app "--delete $victim") -eq 1)
 Check 'nothing outside the backup list can be deleted' ((Run $app '--delete ..') -eq 1 -and (Run $app '--delete "..\Dirt Town"') -eq 1 -and (Test-Path $live) -and (Names).Count -eq $count)
 
-$picture = Join-Path $env:TEMP 'save-manager.png'
-Check 'the window opens' ((Run $app "--screenshot `"$picture`"") -eq 0)
-Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"
+# The mods list, with the mistakes people make
+New-Item "$game\mods\nested\nested", "$game\mods\empty-one", "$game\mods\turned-off" -ItemType Directory | Out-Null
+Set-Content "$game\mods\nested\nested\nested.dll" 'x'
+Set-Content "$game\mods\turned-off\turned-off.dll" 'x'
+Set-Content "$game\mods\turned-off\disabled" ''
+$listFile = Join-Path $env:TEMP 'mods.txt'
+Check 'the mods list can be read' ((Run $app "--list-mods `"$listFile`"") -eq 0)
+$lines = Get-Content $listFile
+$lines | ForEach-Object { Write-Host "    $_" }
+Check 'it shows the name, version and state' ($lines -contains 'test-mod|Test Mod|1.2.3|On')
+Check 'it shows a mod that is off' (@($lines -like 'turned-off|turned-off||Off*').Count -eq 1)
+Check 'it explains a folder unzipped one level too deep' (@($lines -like 'nested|*move the inner nested folder up*').Count -eq 1)
+Check 'it explains a folder with no mod in it' (@($lines -like 'empty-one|*no empty-one.dll*').Count -eq 1)
+
+foreach ($tab in '', 'mods') {
+    $picture = Join-Path $env:TEMP "window$tab.png"
+    Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
+    Write-Host "PICTURE$tab $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"
+}
 
 $count = (Names).Count
 $uninstaller = $entry.UninstallString.Trim('"')
@@ -150,7 +173,8 @@ Check 'it left the Windows apps list' (-not (Test-Path $uninstallKey))
 Check 'the other loader was put back' ((Get-Content "$game\version.dll") -like 'pretend*')
 Check 'mods are kept' (Test-Path "$game\mods\test-mod\test-mod.dll")
 Check 'saves and backups are kept' ((Test-Path "$data\1234\owned.toml") -and (Names).Count -eq $count)
-Check 'Save Manager is gone' (-not (Test-Path $app))
+Check 'its settings are gone' (-not (Test-Path 'HKCU:\Software\Mod Loader for Dirt Town'))
+Check 'the app is gone' (-not (Test-Path $app))
 Check 'the log was removed' (-not (Test-Path "$game\mods\mod-loader.log"))
 Check 'the game file is untouched' ((Get-FileHash "$game\dirttown.exe").Hash -eq (Get-FileHash (Join-Path $root 'build\test\dirttown.exe')).Hash)
 Remove-Item $game, $data, $backups -Recurse -Force

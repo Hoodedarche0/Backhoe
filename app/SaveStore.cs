@@ -128,7 +128,7 @@ public class SaveStore
         catch (Exception e)
         {
             throw new SaveException("Your saves were restored, but some photos, movies or downloaded mods are still being moved. " +
-                                    "Close other programs and open Save Manager again to finish.\n\n" + Reason(e), e);
+                                    "Close other programs and open Mod Loader again to finish.\n\n" + Reason(e), e);
         }
         return safety;
     }
@@ -175,7 +175,7 @@ public class SaveStore
     void RefuseIfUnsafe()
     {
         if (GameIsRunning()) throw new SaveException("Dirt Town is running. Close it first.");
-        if (IsLink(live)) throw new SaveException("Your Dirt Town save folder is a link to another place, so Save Manager will not touch it.");
+        if (IsLink(live)) throw new SaveException("Your Dirt Town save folder is a link to another place, so Mod Loader will not touch it.");
         Recover();
     }
 

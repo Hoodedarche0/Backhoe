@@ -1,6 +1,6 @@
 ; Installer for Mod Loader. Build with Inno Setup 6.3 or newer:  ISCC installer\mod-loader.iss
 #define AppName "Mod Loader for Dirt Town"
-#define AppVersion "0.5.0"
+#define AppVersion "0.6.0"
 
 [Setup]
 AppId={{6C1C6E0B-6D0F-4C7E-9B0E-5C0A7B5D2F41}
@@ -9,7 +9,7 @@ AppVersion={#AppVersion}
 AppPublisher=Corwin Pebblewick
 VersionInfoVersion={#AppVersion}
 UninstallDisplayName={#AppName}
-UninstallDisplayIcon={localappdata}\Programs\{#AppName}\DirtTownSaveManager.exe
+UninstallDisplayIcon={localappdata}\Programs\{#AppName}\ModLoader.exe
 SetupIconFile=..\assets\logo.ico
 WizardSmallImageFile=..\assets\setup.bmp
 ; Windows 10 and 11, 64-bit. Installs for the current user, so there is no admin prompt.
@@ -43,18 +43,27 @@ SelectDirBrowseLabel=This must be the folder that contains dirttown.exe. If it i
 
 [Files]
 Source: "..\dist\version.dll"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: KeepOtherLoader
-Source: "..\dist\DirtTownSaveManager.exe"; DestDir: "{localappdata}\Programs\{#AppName}"; Flags: ignoreversion
+Source: "..\dist\ModLoader.exe"; DestDir: "{localappdata}\Programs\{#AppName}"; Flags: ignoreversion
 
 [Tasks]
-Name: desktopicon; Description: "Put Save Manager on the desktop (back up and restore saves)"
+Name: desktopicon; Description: "Put a Mod Loader shortcut on the desktop"
 
 [Dirs]
 Name: "{app}\mods"; Flags: uninsneveruninstall
 Name: "{userappdata}\Dirt Town Save Backups"; Flags: uninsneveruninstall
 
+; Left by 0.4.0 and 0.5.0, when the app was called Save Manager.
+[InstallDelete]
+Type: files; Name: "{localappdata}\Programs\{#AppName}\DirtTownSaveManager.exe"
+Type: files; Name: "{group}\Dirt Town Save Manager.lnk"
+Type: files; Name: "{userdesktop}\Dirt Town Save Manager.lnk"
+
+[Registry]
+Root: HKCU; Subkey: "Software\{#AppName}"; ValueType: string; ValueName: "GameFolder"; ValueData: "{app}"; Flags: uninsdeletekey
+
 [Icons]
-Name: "{group}\Dirt Town Save Manager"; Filename: "{localappdata}\Programs\{#AppName}\DirtTownSaveManager.exe"
-Name: "{userdesktop}\Dirt Town Save Manager"; Filename: "{localappdata}\Programs\{#AppName}\DirtTownSaveManager.exe"; Tasks: desktopicon
+Name: "{group}\{#AppName}"; Filename: "{localappdata}\Programs\{#AppName}\ModLoader.exe"
+Name: "{userdesktop}\{#AppName}"; Filename: "{localappdata}\Programs\{#AppName}\ModLoader.exe"; Tasks: desktopicon
 Name: "{group}\Dirt Town mods folder"; Filename: "{app}\mods"
 Name: "{group}\Dirt Town save backups"; Filename: "{userappdata}\Dirt Town Save Backups"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
@@ -131,6 +140,12 @@ begin
   except
     Log('Could not check for ' + Exe + ': ' + GetExceptionMessage);
   end;
+end;
+
+// The second name is the one it had in 0.4.0 and 0.5.0.
+function AppIsOpen: Boolean;
+begin
+  Result := IsRunning('ModLoader.exe') or IsRunning('DirtTownSaveManager.exe');
 end;
 
 function IsOurs(Path: String): Boolean;
@@ -241,8 +256,8 @@ begin
     Result := 'dirttown.exe was not found in the chosen folder.'
   else if IsRunning('dirttown.exe') then
     Result := 'Dirt Town is running. Close it, then try again.'
-  else if IsRunning('DirtTownSaveManager.exe') then
-    Result := 'Save Manager is open. Close it, then try again.'
+  else if AppIsOpen then
+    Result := 'Mod Loader is open. Close its window, then try again.'
   else if not BackUpSaves then
     if SuppressibleMsgBox('Your saves could not be backed up. Is there enough disk space?' + #13#10#13#10 +
       'Install anyway, without a backup?', mbError, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then
@@ -251,9 +266,9 @@ end;
 
 function InitializeUninstall: Boolean;
 begin
-  Result := not IsRunning('dirttown.exe') and not IsRunning('DirtTownSaveManager.exe');
+  Result := not IsRunning('dirttown.exe') and not AppIsOpen;
   if not Result then
-    SuppressibleMsgBox('Close Dirt Town and Save Manager, then uninstall again.', mbError, MB_OK, IDOK);
+    SuppressibleMsgBox('Close Dirt Town and Mod Loader, then uninstall again.', mbError, MB_OK, IDOK);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

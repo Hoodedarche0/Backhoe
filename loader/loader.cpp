@@ -22,7 +22,7 @@ static const char* const kReal[17] = {
 
 // The installer looks for this text to tell this loader from another one.
 extern "C" __declspec(dllexport) const char ModLoaderVersion[];
-extern "C" const char ModLoaderVersion[] = "Mod Loader for Dirt Town 0.5.0";
+extern "C" const char ModLoaderVersion[] = "Mod Loader for Dirt Town 0.6.0";
 
 // ---- small helpers (the loader uses no C runtime) ---------------------------
 static WCHAR g_mods[MAX_PATH + 8];          // "<game>\mods\"
@@ -130,7 +130,11 @@ static void LoadMod(const WCHAR* name) {
     WCHAR path[MAX_PATH * 2];
     if (!Join(path, MAX_PATH * 2, g_mods, name, L"\\", name) || !Join(path, MAX_PATH * 2, path, L".dll")) return;
     if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;   // not a Mod Loader mod
-    Text t; t << name << ": ";
+    Text t; t << name;
+    WCHAR ini[MAX_PATH * 2], version[32];
+    if (Join(ini, MAX_PATH * 2, g_mods, name, L"\\mod.ini") &&
+        GetPrivateProfileStringW(L"mod", L"version", L"", version, 32, ini)) t << " " << version;
+    t << ": ";
     WCHAR off[MAX_PATH * 2];
     if (Join(off, MAX_PATH * 2, g_mods, name, L"\\disabled") && GetFileAttributesW(off) != INVALID_FILE_ATTRIBUTES) {
         Line((t << "turned off (disabled file)").s);
