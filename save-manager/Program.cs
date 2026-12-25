@@ -1,6 +1,6 @@
 // Save Manager for Dirt Town: one window, one button to back up, one to restore.
 //
-// For tests and scripts:  --backup | --restore <backup name> | --screenshot <file.png>
+// For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --screenshot <file.png>
 // Exit codes: 0 done, 1 refused or failed.
 using System;
 using System.Collections.Generic;
@@ -16,7 +16,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Dirt Town Save Manager")]
 [assembly: AssemblyProduct("Mod Loader for Dirt Town")]
 [assembly: AssemblyCompany("Corwin Pebblewick")]
-[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
 
 static class Program
 {
@@ -55,11 +55,11 @@ static class Program
     static int Command(SaveStore store, string[] args)
     {
         if (args[0] == "--backup") { store.MakeBackup(); return 0; }
-        if (args[0] == "--restore" && args.Length == 2)
+        if ((args[0] == "--restore" || args[0] == "--delete") && args.Length == 2)
         {
             Backup b = store.List().FirstOrDefault(x => Path.GetFileName(x.Path) == args[1]);
             if (b == null) return 1;
-            store.Restore(b);
+            if (args[0] == "--delete") store.Delete(b); else store.Restore(b);
             return 0;
         }
         if (args[0] == "--screenshot" && args.Length == 2)
@@ -86,7 +86,7 @@ class MainWindow : Form
     static readonly Color Green = Color.FromArgb(27, 110, 60), Blue = Color.FromArgb(29, 84, 140), Grey = Color.FromArgb(200, 200, 200);
 
     readonly SaveStore store;
-    readonly Button backUp, restore;
+    readonly Button backUp, restore, delete;
     readonly ListBox list = new ListBox();
     readonly Label status = new Label(), empty = new Label();
     readonly ProgressBar busyBar = new ProgressBar();
@@ -107,11 +107,16 @@ class MainWindow : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.White;
         MaximizeBox = false;
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
         backUp = BigButton("&Back up my saves now", Green);
         restore = BigButton("&Restore the selected backup", Blue);
         backUp.Click += async delegate { await BackUp(); };
         restore.Click += async delegate { await RestoreSelected(); };
+
+        // Small and plain, so it is not mistaken for the two main buttons.
+        delete = new Button { Text = "&Delete the selected backup", AutoSize = true, Anchor = AnchorStyles.Right, Margin = new Padding(0, 4, 0, 0), Padding = new Padding(6, 2, 6, 2) };
+        delete.Click += async delegate { await DeleteSelected(); };
 
         list.Dock = DockStyle.Fill;
         list.IntegralHeight = false;
@@ -121,6 +126,7 @@ class MainWindow : Form
         list.AccessibleName = "Your backups";
         list.DrawItem += DrawRow;
         list.SelectedIndexChanged += delegate { UpdateState(); };
+        list.KeyDown += async delegate(object o, KeyEventArgs e) { if (e.KeyCode == Keys.Delete && delete.Enabled) await DeleteSelected(); };
 
         empty.Text = "No backups yet. Click the green button to make your first one.";
         empty.TextAlign = ContentAlignment.MiddleCenter;
@@ -142,12 +148,18 @@ class MainWindow : Form
         busyBar.Margin = new Padding(0, 4, 0, 0);
         busyBar.Visible = false;
 
-        var open = new LinkLabel { Text = "Open the backup folder", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
+        var open = new LinkLabel { Text = "Open the backup folder", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 0, 0) };
         open.LinkClicked += delegate { OpenFolder(); };
+
+        var bottom = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoSize = true, Margin = new Padding(0) };
+        bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bottom.Controls.Add(open, 0, 0);
+        bottom.Controls.Add(delete, 1, 0);
 
         var page = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(16) };
         page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        Control[] rows = { status, busyBar, backUp, Heading("Your backups, newest first"), middle, restore, open };
+        Control[] rows = { status, busyBar, backUp, Heading("Your backups, newest first"), middle, restore, bottom };
         for (int i = 0; i < rows.Length; i++)
         {
             page.RowStyles.Add(rows[i] == middle ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
@@ -209,6 +221,18 @@ class MainWindow : Form
             (safety == null ? "" : "\n\nChanged your mind? Restore the backup marked \"Before a restore\"."), MessageBoxIcon.Information);
     }
 
+    async Task DeleteSelected()
+    {
+        if (list.SelectedIndex < 0) return;
+        Backup b = items[list.SelectedIndex];
+        string ask = "Delete the backup from " + When(b.When) + "?\n\n" +
+                     (items.Count == 1 ? "This is your ONLY backup.\n\n" : "") +
+                     "Your current saves are not touched. The backup goes to the Recycle Bin.";
+        if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (await Work("Deleting the backup...", delegate { store.Delete(b); })) note = "Done. The backup is in the Recycle Bin.";
+        Reload(null);
+    }
+
     async Task<bool> Work(string what, Action job)
     {
         busy = true;
@@ -251,8 +275,9 @@ class MainWindow : Form
         bool ready = !busy && !gameRunning;
         backUp.Enabled = ready;
         restore.Enabled = ready && list.SelectedIndex >= 0;
+        delete.Enabled = !busy && list.SelectedIndex >= 0;    // safe while the game runs: it never reads backups
         list.Enabled = !busy;
-        status.Text = busy ? note : gameRunning ? "Dirt Town is running. Close the game to use the buttons." : note ?? "Ready. Dirt Town is closed.";
+        status.Text = busy ? note : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : note ?? "Ready. Dirt Town is closed.";
         status.BackColor = gameRunning && !busy ? Color.FromArgb(255, 236, 179) : Color.FromArgb(232, 243, 235);
         status.ForeColor = Color.Black;
     }

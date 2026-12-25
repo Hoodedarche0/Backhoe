@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Mod Loader</title>
+  <!-- A digging bucket, seen from the front, carrying one block: the mod -->
+  <rect x="4" y="4" width="248" height="248" rx="52" fill="#1b6e3c"/>
+  <!-- the block, sitting in the bucket -->
+  <path d="M128 26 L190 51 L190 140 L66 140 L66 51 Z" fill="#fff1cf"/>
+  <path d="M128 76 L190 51 L190 140 L128 140 Z" fill="#dcc48d"/>
+  <path d="M128 76 L66 51 L128 26 L190 51 Z" fill="#ffffff"/>
+  <!-- teeth -->
+  <path d="M52 184 H82 L77 222 H57 Z M93 184 H123 L118 222 H98 Z M133 184 H163 L158 222 H138 Z M174 184 H204 L199 222 H179 Z" fill="#ffe2a6"/>
+  <!-- the bucket: a thick lip, then the shell -->
+  <path d="M34 134 H222 L208 194 H48 Z" fill="#f7a917"/>
+  <path d="M43 172 H213 L208 194 H48 Z" fill="#c47a08"/>
+  <rect x="26" y="118" width="204" height="26" rx="8" fill="#ffbe3d"/>
+</svg>

@@ -125,6 +125,19 @@ Set-Content "$backups\2020-01-01_00-00-00.partial\1234\x" 'x'
 Check 'an unfinished backup cannot be restored' ((Run $app '--restore 2020-01-01_00-00-00.partial') -eq 1)
 Remove-Item "$backups\2020-01-01_00-00-00.partial" -Recurse
 
+# Deleting
+$victim = $undo[0]
+$before = Names
+$liveHash = (Get-FileHash "$live\saves\newer.save").Hash
+Check 'deleting a backup works' ((Run $app "--delete $victim") -eq 0)
+Check 'and removes only that one' (-not (Test-Path "$backups\$victim") -and (Names).Count -eq $before.Count - 1)
+Check 'and leaves the live saves alone' ((Get-FileHash "$live\saves\newer.save").Hash -eq $liveHash)
+$bin = (New-Object -ComObject Shell.Application).NameSpace(10)
+Check 'the deleted backup is in the Recycle Bin' (@($bin.Items() | Where-Object { $_.Name -eq $victim }).Count -eq 1)
+$count = (Names).Count
+Check 'a backup cannot be deleted twice' ((Run $app "--delete $victim") -eq 1)
+Check 'nothing outside the backup list can be deleted' ((Run $app '--delete ..') -eq 1 -and (Run $app '--delete "..\Dirt Town"') -eq 1 -and (Test-Path $live) -and (Names).Count -eq $count)
+
 $picture = Join-Path $env:TEMP 'save-manager.png'
 Check 'the window opens' ((Run $app "--screenshot `"$picture`"") -eq 0)
 Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"

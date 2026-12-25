@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Microsoft.VisualBasic.FileIO;
 
 public class Backup
 {
@@ -130,6 +131,19 @@ public class SaveStore
                                     "Close other programs and open Save Manager again to finish.\n\n" + Reason(e), e);
         }
         return safety;
+    }
+
+    // Sends one backup to the Recycle Bin, so even this can be taken back. Never touches the live saves.
+    public void Delete(Backup backup)
+    {
+        // Only a folder this app would list can be deleted, whatever the caller passes in.
+        if (!List().Any(b => b.Path == backup.Path)) throw new SaveException("That backup is already gone.");
+        try
+        {
+            FileSystem.DeleteDirectory(backup.Path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+        }
+        catch (OperationCanceledException) { throw new SaveException("Nothing was deleted."); }
+        catch (Exception e) { throw new SaveException("The backup could not be deleted completely. Close other programs and try again.\n\n" + Reason(e), e); }
     }
 
     // Tidies up after a restore that was cut off, for example by a power cut. Safe to call at any time.

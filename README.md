@@ -1,3 +1,5 @@
+<img src="assets/logo.png" width="96" alt="Mod Loader logo: a digging bucket carrying a block">
+
 # Mod Loader for Dirt Town
 
 Adds mods to [Dirt Town](https://store.steampowered.com/app/5275590/Dirt_Town/) without changing any game files. One small installer, Windows 10 and 11.
@@ -20,13 +22,14 @@ Close the game and open **Dirt Town Save Manager** from the desktop or Start men
 
 - **Back up my saves now** makes a new dated backup.
 - **Restore the selected backup** puts that one back. It asks first.
+- **Delete the selected backup** sends one to the Recycle Bin. It asks first, and never touches your current saves.
 
 It is hard to go wrong:
 
 - Your current saves are backed up before every restore. To undo a restore, restore the backup marked "Before a restore".
 - The buttons are off while the game is running.
 - If a copy fails or the PC loses power part way, your saves stay as they were, or are put right the next time you open Save Manager.
-- Backups are never deleted for you, not even by uninstalling. Use **Open the backup folder** to remove old ones.
+- Backups are only deleted when you ask, not even by uninstalling.
 
 If Steam asks which saves to keep after a restore, choose the ones on this PC.
 
@@ -93,7 +96,7 @@ powershell -ExecutionPolicy Bypass -File save-manager\build.ps1
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
 ```
 
-The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.4.0` publishes a release.
+The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.5.0` publishes a release.
 
 ## Licence
 
