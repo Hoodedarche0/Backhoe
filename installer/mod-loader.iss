@@ -144,8 +144,8 @@ function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
   if (CurPageID = wpSelectDir) and not HasGame(WizardDirValue) then begin
-    MsgBox('dirttown.exe is not in this folder.' + #13#10#13#10 +
-      'In Steam, right-click Dirt Town, then choose Manage > Browse local files to find it.', mbError, MB_OK);
+    SuppressibleMsgBox('dirttown.exe is not in this folder.' + #13#10#13#10 +
+      'In Steam, right-click Dirt Town, then choose Manage > Browse local files to find it.', mbError, MB_OK, IDOK);
     Result := False;
   end;
 end;

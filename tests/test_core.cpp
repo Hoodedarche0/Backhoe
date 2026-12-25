@@ -1,7 +1,7 @@
 // Tests the all-or-nothing patch rules and the build id reader. Needs no game files.
 #include "../loader/patch_core.h"
-#include <cstdio>
-#include <cstring>
+#include <stdio.h>
+#include <string.h>
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); return 1; } } while (0)
 static int writes, fail_at = -1;
 static bool W(void*, uint8_t* at, const uint8_t* b, uint32_t n) { if (writes++ == fail_at) return false; memcpy(at, b, n); return true; }
