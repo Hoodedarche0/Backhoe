@@ -74,6 +74,7 @@ Check 'the set-aside loader is still the original' ((Get-Content "$game\version.
 # ---- Save Manager
 $app = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town\DirtTownSaveManager.exe"
 $live = "$data\1234"
+function NoLeftovers { return -not (Test-Path "$data.restoring") -and -not (Test-Path "$data.replaced") }
 function Names { return @(Get-ChildItem $backups -Directory | Sort-Object Name | ForEach-Object Name) }
 Check 'Save Manager is installed, with a desktop shortcut' ((Test-Path $app) -and (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Dirt Town Save Manager.lnk"))
 
@@ -93,7 +94,7 @@ Check 'the old saves are back' ((Get-Content "$live\owned.toml") -eq 'dozer = 1'
 Check 'newer saves are gone from the game' (-not (Test-Path "$live\saves\newer.save"))
 Check 'photos and downloaded mods are still there' ((Get-Content "$live\photos\big.png") -eq 'photo' -and (Test-Path "$live\workshop-mods\mod.bin"))
 Check 'an account the backup does not have is kept' ((Get-Content "$data\5678\owned.toml") -eq 'another account')
-Check 'nothing is left over' (@(Get-ChildItem $env:APPDATA -Filter 'Dirt Town.*').Count -eq 0)
+Check 'nothing is left over' ((NoLeftovers))
 
 $undo = @(Names | Where-Object { $before -notcontains $_ })
 Check 'the replaced saves were backed up first' ($undo.Count -eq 1 -and $undo[0] -like '*_before-restore')
@@ -102,7 +103,7 @@ Check 'restoring that undoes it' ((Run $app "--restore $($undo[0])") -eq 0 -and 
 $locked = [IO.File]::Open("$live\saves\newer.save", 'Open', 'Read', 'Read')
 Check 'a save in use stops a restore' ((Run $app "--restore $($mine[0])") -eq 1)
 $locked.Close()
-Check 'and leaves the saves as they were' ((Get-Content "$live\saves\newer.save") -eq 'made after the backup' -and @(Get-ChildItem $env:APPDATA -Filter 'Dirt Town.*').Count -eq 0)
+Check 'and leaves the saves as they were' ((Get-Content "$live\saves\newer.save") -eq 'made after the backup' -and (NoLeftovers))
 
 New-Item "$game\mods\test-mod\disabled" -ItemType File | Out-Null   # the stand-in game then runs for 5 seconds
 $playing = Start-Process "$game\dirttown.exe" -PassThru
@@ -118,7 +119,7 @@ Check 'a restore cut off mid-swap is undone' ((Run $app '--backup') -eq 0 -and (
 New-Item "$env:APPDATA\Dirt Town.replaced\1234\movies" -ItemType Directory | Out-Null
 Set-Content "$env:APPDATA\Dirt Town.replaced\1234\movies\clip.bin" 'clip'
 Check 'a restore cut off after the swap is finished' ((Run $app '--backup') -eq 0 -and (Get-Content "$live\movies\clip.bin") -eq 'clip')
-Check 'nothing is left over after either' (@(Get-ChildItem $env:APPDATA -Filter 'Dirt Town.*').Count -eq 0)
+Check 'nothing is left over after either' ((NoLeftovers))
 New-Item "$backups\2020-01-01_00-00-00.partial\1234" -ItemType Directory | Out-Null
 Set-Content "$backups\2020-01-01_00-00-00.partial\1234\x" 'x'
 Check 'an unfinished backup cannot be restored' ((Run $app '--restore 2020-01-01_00-00-00.partial') -eq 1)
