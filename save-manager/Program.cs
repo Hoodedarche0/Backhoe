@@ -125,19 +125,21 @@ class MainWindow : Form
         empty.Text = "No backups yet. Click the green button to make your first one.";
         empty.TextAlign = ContentAlignment.MiddleCenter;
         empty.Dock = DockStyle.Fill;
-        var middle = new Panel { Dock = DockStyle.Fill };
+        var middle = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
         middle.Controls.Add(empty);
         middle.Controls.Add(list);
 
         status.Dock = DockStyle.Fill;
         status.AutoSize = false;
         status.Height = 52;
+        status.Margin = new Padding(0);
         status.TextAlign = ContentAlignment.MiddleLeft;
         status.Padding = new Padding(8, 0, 8, 0);
 
         busyBar.Style = ProgressBarStyle.Marquee;
         busyBar.Dock = DockStyle.Fill;
         busyBar.Height = 6;
+        busyBar.Margin = new Padding(0, 4, 0, 0);
         busyBar.Visible = false;
 
         var open = new LinkLabel { Text = "Open the backup folder", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };

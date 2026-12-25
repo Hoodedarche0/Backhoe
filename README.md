@@ -14,20 +14,25 @@ Windows may say **"Windows protected your PC"** because the installer is not cod
 
 There is no admin prompt. The loader installs for your Windows account only.
 
-## Save backups
+## Back up and restore saves
 
-Every time you run setup, it first copies your saves to a new dated folder in `%APPDATA%\Dirt Town Save Backups`. The Start menu has a shortcut to it. If the copy fails, setup stops and asks before going on.
+Close the game and open **Dirt Town Save Manager** from the desktop or Start menu.
 
-It covers all Steam accounts on this Windows account: saves, your own sites, progress, paint and settings. Photos, movies and downloaded mods are left out. Setup never deletes a backup, and neither does uninstalling, so remove old ones yourself.
+- **Back up my saves now** makes a new dated backup.
+- **Restore the selected backup** puts that one back. It asks first.
 
-**To restore one:**
+It is hard to go wrong:
 
-1. Close the game.
-2. Rename `%APPDATA%\Dirt Town` to something like `Dirt Town old`, so you still have it.
-3. Copy the dated backup folder into `%APPDATA%` and rename the copy to `Dirt Town`.
-4. Start the game. If Steam reports a cloud conflict, choose the files on this PC.
+- Your current saves are backed up before every restore. To undo a restore, restore the backup marked "Before a restore".
+- The buttons are off while the game is running.
+- If a copy fails or the PC loses power part way, your saves stay as they were, or are put right the next time you open Save Manager.
+- Backups are never deleted for you, not even by uninstalling. Use **Open the backup folder** to remove old ones.
 
-Copying `mod-loader-manual.zip` or `version.dll` in by hand does not make a backup. Only the installer does.
+If Steam asks which saves to keep after a restore, choose the ones on this PC.
+
+Running setup also makes a backup before it changes anything. Backups cover every Steam account on this Windows account: saves, your own sites, progress, paint and settings. Photos, movies and downloaded mods are not included, and a restore leaves them alone. Everything is in `%APPDATA%\Dirt Town Save Backups`.
+
+Copying `version.dll` in by hand does not make a backup or add Save Manager. Use the installer.
 
 ## Add a mod
 
@@ -84,10 +89,11 @@ You need Python 3.8+, LLVM and, for the installer, Inno Setup 6.3+:
 winget install LLVM.LLVM
 winget install JRSoftware.InnoSetup
 python build.py
+powershell -ExecutionPolicy Bypass -File save-manager\build.ps1
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
 ```
 
-The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.3.0` publishes a release.
+The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.4.0` publishes a release.
 
 ## Licence
 
