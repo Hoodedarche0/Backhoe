@@ -1,6 +1,6 @@
 ; Installer for Mod Loader. Build with Inno Setup 6.3 or newer:  ISCC installer\mod-loader.iss
 #define AppName "Mod Loader for Dirt Town"
-#define AppVersion "0.3.0"
+#define AppVersion "0.4.0"
 
 [Setup]
 AppId={{6C1C6E0B-6D0F-4C7E-9B0E-5C0A7B5D2F41}
@@ -41,12 +41,18 @@ SelectDirBrowseLabel=This must be the folder that contains dirttown.exe. If it i
 
 [Files]
 Source: "..\dist\version.dll"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: KeepOtherLoader
+Source: "..\dist\DirtTownSaveManager.exe"; DestDir: "{localappdata}\Programs\{#AppName}"; Flags: ignoreversion
+
+[Tasks]
+Name: desktopicon; Description: "Put Save Manager on the desktop (back up and restore saves)"
 
 [Dirs]
 Name: "{app}\mods"; Flags: uninsneveruninstall
 Name: "{userappdata}\Dirt Town Save Backups"; Flags: uninsneveruninstall
 
 [Icons]
+Name: "{group}\Dirt Town Save Manager"; Filename: "{localappdata}\Programs\{#AppName}\DirtTownSaveManager.exe"
+Name: "{userdesktop}\Dirt Town Save Manager"; Filename: "{localappdata}\Programs\{#AppName}\DirtTownSaveManager.exe"; Tasks: desktopicon
 Name: "{group}\Dirt Town mods folder"; Filename: "{app}\mods"
 Name: "{group}\Dirt Town save backups"; Filename: "{userappdata}\Dirt Town Save Backups"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
@@ -110,7 +116,7 @@ begin
   Result := Steam + '\steamapps\common\Dirt Town';
 end;
 
-function GameIsRunning: Boolean;
+function IsRunning(Exe: String): Boolean;
 var
   Locator, Service, Found: Variant;
 begin
@@ -118,10 +124,10 @@ begin
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Service := Locator.ConnectServer('.', 'root\CIMV2');
-    Found := Service.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name = "dirttown.exe"');
+    Found := Service.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name = "' + Exe + '"');
     Result := Found.Count > 0;
   except
-    Log('Could not check for a running game: ' + GetExceptionMessage);
+    Log('Could not check for ' + Exe + ': ' + GetExceptionMessage);
   end;
 end;
 
@@ -231,8 +237,10 @@ begin
   Result := '';
   if not HasGame(ExpandConstant('{app}')) then
     Result := 'dirttown.exe was not found in the chosen folder.'
-  else if GameIsRunning then
+  else if IsRunning('dirttown.exe') then
     Result := 'Dirt Town is running. Close it, then try again.'
+  else if IsRunning('DirtTownSaveManager.exe') then
+    Result := 'Save Manager is open. Close it, then try again.'
   else if not BackUpSaves then
     if SuppressibleMsgBox('Your saves could not be backed up. Is there enough disk space?' + #13#10#13#10 +
       'Install anyway, without a backup?', mbError, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then
@@ -241,9 +249,9 @@ end;
 
 function InitializeUninstall: Boolean;
 begin
-  Result := not GameIsRunning;
+  Result := not IsRunning('dirttown.exe') and not IsRunning('DirtTownSaveManager.exe');
   if not Result then
-    SuppressibleMsgBox('Dirt Town is running. Close it, then uninstall again.', mbError, MB_OK, IDOK);
+    SuppressibleMsgBox('Close Dirt Town and Save Manager, then uninstall again.', mbError, MB_OK, IDOK);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

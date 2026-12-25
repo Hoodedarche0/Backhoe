@@ -71,13 +71,72 @@ Check 'installing again over the top succeeds' ((Run $setup $quiet) -eq 0)
 Check 'and makes a second backup, keeping the first' (@(Get-ChildItem $backups).Count -eq 2 -and (Test-Path $copy[0].FullName))
 Check 'the set-aside loader is still the original' ((Get-Content "$game\version.dll.before-mod-loader") -like 'pretend*')
 
+# ---- Save Manager
+$app = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town\DirtTownSaveManager.exe"
+$live = "$data\1234"
+function Names { return @(Get-ChildItem $backups -Directory | Sort-Object Name | ForEach-Object Name) }
+Check 'Save Manager is installed, with a desktop shortcut' ((Test-Path $app) -and (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Dirt Town Save Manager.lnk"))
+
+$before = Names
+Check 'its backup works' ((Run $app '--backup') -eq 0)
+$mine = @(Names | Where-Object { $before -notcontains $_ })
+Check 'and adds exactly one' ($mine.Count -eq 1)
+
+Set-Content "$live\owned.toml" 'dozer = 0   # ruined'
+Remove-Item "$live\saves\site one" -Recurse
+Set-Content "$live\saves\newer.save" 'made after the backup'
+New-Item "$data\5678" -ItemType Directory | Out-Null
+Set-Content "$data\5678\owned.toml" 'another account'
+$before = Names
+Check 'its restore works' ((Run $app "--restore $($mine[0])") -eq 0)
+Check 'the old saves are back' ((Get-Content "$live\owned.toml") -eq 'dozer = 1' -and (Get-Item "$live\saves\site one\deep\world.save").Length -gt 200000 -and (Test-Path "$live\saves\empty.save"))
+Check 'newer saves are gone from the game' (-not (Test-Path "$live\saves\newer.save"))
+Check 'photos and downloaded mods are still there' ((Get-Content "$live\photos\big.png") -eq 'photo' -and (Test-Path "$live\workshop-mods\mod.bin"))
+Check 'an account the backup does not have is kept' ((Get-Content "$data\5678\owned.toml") -eq 'another account')
+Check 'nothing is left over' (@(Get-ChildItem $env:APPDATA -Filter 'Dirt Town.*').Count -eq 0)
+
+$undo = @(Names | Where-Object { $before -notcontains $_ })
+Check 'the replaced saves were backed up first' ($undo.Count -eq 1 -and $undo[0] -like '*_before-restore')
+Check 'restoring that undoes it' ((Run $app "--restore $($undo[0])") -eq 0 -and (Get-Content "$live\saves\newer.save") -eq 'made after the backup' -and -not (Test-Path "$live\saves\site one"))
+
+$locked = [IO.File]::Open("$live\saves\newer.save", 'Open', 'Read', 'Read')
+Check 'a save in use stops a restore' ((Run $app "--restore $($mine[0])") -eq 1)
+$locked.Close()
+Check 'and leaves the saves as they were' ((Get-Content "$live\saves\newer.save") -eq 'made after the backup' -and @(Get-ChildItem $env:APPDATA -Filter 'Dirt Town.*').Count -eq 0)
+
+New-Item "$game\mods\test-mod\disabled" -ItemType File | Out-Null   # the stand-in game then runs for 5 seconds
+$playing = Start-Process "$game\dirttown.exe" -PassThru
+$count = (Names).Count
+Check 'it refuses to back up or restore while the game runs' ((Run $app '--backup') -eq 1 -and (Run $app "--restore $($mine[0])") -eq 1 -and (Names).Count -eq $count)
+$playing.WaitForExit()
+Remove-Item "$game\mods\test-mod\disabled"
+
+# As if the power went out half way through a restore, at each point.
+Rename-Item $data 'Dirt Town.replaced'
+New-Item "$env:APPDATA\Dirt Town.restoring\1234" -ItemType Directory | Out-Null
+Check 'a restore cut off mid-swap is undone' ((Run $app '--backup') -eq 0 -and (Get-Content "$live\saves\newer.save") -eq 'made after the backup')
+New-Item "$env:APPDATA\Dirt Town.replaced\1234\movies" -ItemType Directory | Out-Null
+Set-Content "$env:APPDATA\Dirt Town.replaced\1234\movies\clip.bin" 'clip'
+Check 'a restore cut off after the swap is finished' ((Run $app '--backup') -eq 0 -and (Get-Content "$live\movies\clip.bin") -eq 'clip')
+Check 'nothing is left over after either' (@(Get-ChildItem $env:APPDATA -Filter 'Dirt Town.*').Count -eq 0)
+New-Item "$backups\2020-01-01_00-00-00.partial\1234" -ItemType Directory | Out-Null
+Set-Content "$backups\2020-01-01_00-00-00.partial\1234\x" 'x'
+Check 'an unfinished backup cannot be restored' ((Run $app '--restore 2020-01-01_00-00-00.partial') -eq 1)
+Remove-Item "$backups\2020-01-01_00-00-00.partial" -Recurse
+
+$picture = Join-Path $env:TEMP 'save-manager.png'
+Check 'the window opens' ((Run $app "--screenshot `"$picture`"") -eq 0)
+Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"
+
+$count = (Names).Count
 $uninstaller = $entry.UninstallString.Trim('"')
 Run $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' | Out-Null
 for ($i = 0; $i -lt 40 -and (Test-Path $uninstallKey); $i++) { Start-Sleep -Milliseconds 250 }
 Check 'it left the Windows apps list' (-not (Test-Path $uninstallKey))
 Check 'the other loader was put back' ((Get-Content "$game\version.dll") -like 'pretend*')
 Check 'mods are kept' (Test-Path "$game\mods\test-mod\test-mod.dll")
-Check 'saves and backups are kept' ((Test-Path "$data\1234\owned.toml") -and @(Get-ChildItem $backups).Count -eq 2)
+Check 'saves and backups are kept' ((Test-Path "$data\1234\owned.toml") -and (Names).Count -eq $count)
+Check 'Save Manager is gone' (-not (Test-Path $app))
 Check 'the log was removed' (-not (Test-Path "$game\mods\mod-loader.log"))
 Check 'the game file is untouched' ((Get-FileHash "$game\dirttown.exe").Hash -eq (Get-FileHash (Join-Path $root 'build\test\dirttown.exe')).Hash)
 Remove-Item $game, $data, $backups -Recurse -Force
