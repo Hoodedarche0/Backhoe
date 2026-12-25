@@ -1,0 +1,79 @@
+# Mod Loader for Dirt Town
+
+Adds mods to [Dirt Town](https://store.steampowered.com/app/5275590/Dirt_Town/) without changing any game files. One small installer, Windows 10 and 11.
+
+> **Early test build.** Installing, loading a mod and uninstalling are tested automatically on Windows with a stand-in game. It still needs testing with the real one.
+
+## Install
+
+1. Close Dirt Town.
+2. Run `ModLoaderSetup.exe`. It finds your Dirt Town folder through Steam. If it picks the wrong one, choose the folder that contains `dirttown.exe`.
+3. Start the game, then open `mods\mod-loader.log` in the game folder. It lists the game build and every mod it loaded.
+
+Windows may say **"Windows protected your PC"** because the installer is not code signed. If you got it from this repository, choose **More info**, then **Run anyway**.
+
+There is no admin prompt. The loader installs for your Windows account only.
+
+## Add a mod
+
+Put the mod's folder inside the game's `mods` folder, so it looks like this:
+
+```
+Dirt Town\
+  dirttown.exe
+  version.dll          <- the loader
+  mods\
+    mod-loader.log
+    big-crew\
+      big-crew.dll     <- same name as its folder
+      config.ini       <- its settings, if it has any
+```
+
+The Start menu has a shortcut to the folder. To turn a mod off, put an empty file named `disabled` in its folder.
+
+Mods are programs with full access to your PC. Only install ones you trust.
+
+## Uninstall
+
+Close the game, then use **Settings > Apps > Installed apps** (Windows 11), **Settings > Apps** (Windows 10) or **Control Panel > Programs and Features**. Look for **Mod Loader for Dirt Town**.
+
+Your mods stay in the `mods` folder and do nothing without the loader. Delete the folder if you do not want them.
+
+## Other mod loaders
+
+Dirt Town can only use one `version.dll`, so two loaders cannot run together. If setup finds another one, it sets it aside and puts it back when you uninstall. Mods made for other loaders do not work with this one.
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| No `mod-loader.log` | The loader did not start. Run setup again and check the folder. |
+| "Game build: not recognised" | The game changed how it stores its version. The loader needs an update. |
+| "the game's code is different here" | The game was updated. That mod needs an update. Nothing was changed. |
+| "another mod already changed this place" | Two mods clash. Turn one off. |
+| The game will not start | Uninstall the loader, or delete `version.dll`, then try again. |
+
+## Make a mod
+
+1. Copy `mods/_template`. Give the folder and the `.cpp` file your mod's name.
+2. Write your mod. The whole API is one short header, [`sdk/mod_loader.h`](sdk/mod_loader.h): write to the log, read a setting, and patch the game in memory.
+3. Run `python build.py`. Your mod is in `dist/mods`.
+
+Every patch lists the bytes it expects to find. The loader applies all of a mod's patches or none, and refuses if the game or another mod does not match.
+
+## Build
+
+You need Python 3.8+, LLVM and, for the installer, Inno Setup 6.3+:
+
+```
+winget install LLVM.LLVM
+winget install JRSoftware.InnoSetup
+python build.py
+"%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
+```
+
+The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.2.0` publishes a release.
+
+## Licence
+
+[MIT](LICENSE). Unofficial, and not connected to Skyturns. No game files are included, and none should ever be committed here.

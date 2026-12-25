@@ -1,0 +1,51 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the loader and the stand-in game
+        run: python build.py --test
+      - name: Core tests
+        run: |
+          & "C:\Program Files\LLVM\bin\clang++.exe" -std=c++17 -Isdk tests/test_core.cpp -o build/test_core.exe
+          if ($LASTEXITCODE) { exit 1 }
+          build/test_core.exe
+      - name: Build the installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /Q installer\mod-loader.iss
+      - name: Install, run and uninstall on Windows
+        run: ./tests/windows-test.ps1
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'windows-2022'
+        with:
+          name: ModLoaderSetup
+          path: |
+            dist/ModLoaderSetup.exe
+            dist/version.dll
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ModLoaderSetup
+      - run: gh release create "$GITHUB_REF_NAME" ModLoaderSetup.exe --repo "$GITHUB_REPOSITORY" --title "Mod Loader $GITHUB_REF_NAME" --prerelease --notes "Test build. Run ModLoaderSetup.exe on Windows 10 or 11."
+        env:
+          GH_TOKEN: ${{ github.token }}

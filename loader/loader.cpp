@@ -1,0 +1,183 @@
+// Mod Loader for Dirt Town. Built as version.dll and placed next to dirttown.exe.
+//
+// Windows loads it because the game imports version.dll. It passes those calls to the
+// real one in System32, then loads each mods\<name>\<name>.dll. No game file is changed.
+#include "win.h"
+#include "patch_core.h"
+
+// ---- the real version.dll -------------------------------------------------
+#define VERSION_EXPORTS(X) \
+    X(0, GetFileVersionInfoA) X(1, GetFileVersionInfoByHandle) X(2, GetFileVersionInfoExA) \
+    X(3, GetFileVersionInfoExW) X(4, GetFileVersionInfoSizeA) X(5, GetFileVersionInfoSizeExA) \
+    X(6, GetFileVersionInfoSizeExW) X(7, GetFileVersionInfoSizeW) X(8, GetFileVersionInfoW) \
+    X(9, VerFindFileA) X(10, VerFindFileW) X(11, VerInstallFileA) X(12, VerInstallFileW) \
+    X(13, VerLanguageNameA) X(14, VerLanguageNameW) X(15, VerQueryValueA) X(16, VerQueryValueW)
+
+extern "C" { FARPROC g_real[17]; }   // used by proxy.S
+static const char* const kReal[17] = {
+#define X(i, n) #n,
+    VERSION_EXPORTS(X)
+#undef X
+};
+
+// The installer looks for this text to tell this loader from another one.
+extern "C" __declspec(dllexport) const char ModLoaderVersion[];
+extern "C" const char ModLoaderVersion[] = "Mod Loader for Dirt Town 0.2.0";
+
+// ---- small helpers (the loader uses no C runtime) ---------------------------
+static WCHAR g_mods[MAX_PATH + 8];          // "<game>\mods\"
+static HANDLE g_log = INVALID_HANDLE_VALUE;
+static char g_build[13];
+static uint8_t* g_game;
+static uint32_t g_code_begin, g_code_end;
+static PatchLedger g_ledger;
+
+struct Text {                                // bounded text builder
+    char s[512]; uint32_t n;
+    Text() : n(0) { s[0] = 0; }
+    Text& operator<<(const char* t) { while (t && *t && n < sizeof(s) - 1) s[n++] = *t++; s[n] = 0; return *this; }
+    Text& operator<<(const WCHAR* t) {
+        while (*t && n < sizeof(s) - 1) { s[n++] = *t < 128 ? (char)*t : '?'; ++t; }
+        s[n] = 0; return *this;
+    }
+    Text& num(uint32_t v, uint32_t base) {
+        char b[12]; int k = 0;
+        do { b[k++] = "0123456789abcdef"[v % base]; v /= base; } while (v);
+        while (k && n < sizeof(s) - 1) s[n++] = b[--k];
+        s[n] = 0; return *this;
+    }
+};
+
+static bool Join(WCHAR* out, uint32_t cap, const WCHAR* a, const WCHAR* b, const WCHAR* c = L"", const WCHAR* d = L"") {
+    const WCHAR* parts[4] = { a, b, c, d };
+    uint32_t n = 0;
+    for (int i = 0; i < 4; ++i)
+        for (const WCHAR* p = parts[i]; *p; ++p) { if (n + 1 >= cap) return false; out[n++] = *p; }
+    out[n] = 0;
+    return true;
+}
+static bool Widen(WCHAR* out, uint32_t cap, const char* s) {
+    uint32_t n = 0;
+    for (; *s; ++s) { if (n + 1 >= cap || (unsigned char)*s > 127) return false; out[n++] = (WCHAR)*s; }
+    out[n] = 0;
+    return true;
+}
+static void Line(const char* text) {
+    if (g_log == INVALID_HANDLE_VALUE) return;
+    Text t; t << text << "\r\n";
+    DWORD done; WriteFile(g_log, t.s, t.n, &done, 0);
+}
+
+// ---- what mods get ----------------------------------------------------------
+static void ApiLog(const char* mod, const char* text) { Text t; t << "[" << mod << "] " << text; Line(t.s); }
+
+static bool WriteCode(void*, uint8_t* at, const uint8_t* bytes, uint32_t size) {
+    DWORD old, ignored;
+    if (!VirtualProtect(at, size, PAGE_EXECUTE_READWRITE, &old)) return false;
+    for (uint32_t i = 0; i < size; ++i) ((volatile uint8_t*)at)[i] = bytes[i];
+    VirtualProtect(at, size, old, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), at, size);
+    return true;
+}
+
+static int ApiPatch(const char* mod, const ModLoaderPatch* p, uint32_t n) {
+    uint32_t at = 0;
+    const PatchResult r = ApplyPatches(&g_ledger, g_game, g_code_begin, g_code_end, p, n, WriteCode, 0, &at);
+    if (r == PATCH_OK) return 1;
+    static const char* const why[] = { "", "invalid patch", "the game's code is different here",
+                                       "another mod already changed this place", "the memory could not be written" };
+    Text t; t << "patch refused at 0x"; t.num(at, 16) << ": " << why[r] << ". Nothing was changed.";
+    ApiLog(mod, t.s);
+    return 0;
+}
+
+static int ApiConfigInt(const char* mod, const char* key, int fallback, int low, int high) {
+    WCHAR m[96], k[96], path[MAX_PATH * 2];
+    if (!Widen(m, 96, mod) || !Widen(k, 96, key) || !Join(path, MAX_PATH * 2, g_mods, m, L"\\config.ini")) return fallback;
+    const int v = (int)GetPrivateProfileIntW(L"settings", k, fallback, path);
+    return v < low ? low : v > high ? high : v;
+}
+
+static ModLoaderApi g_api = { MOD_LOADER_ABI, g_build, 0, ApiLog, ApiPatch, ApiConfigInt };
+
+// ---- startup ----------------------------------------------------------------
+static bool ReadImage() {
+    g_game = (uint8_t*)GetModuleHandleW(0);
+    const uint8_t* pe = g_game + *(const int32_t*)(g_game + 0x3c);
+    const uint16_t sections = *(const uint16_t*)(pe + 6);
+    const uint8_t* sec = pe + 24 + *(const uint16_t*)(pe + 20);
+    for (uint16_t i = 0; i < sections; ++i, sec += 40) {
+        const uint32_t size = *(const uint32_t*)(sec + 8), rva = *(const uint32_t*)(sec + 12);
+        const uint32_t flags = *(const uint32_t*)(sec + 36);
+        if ((flags & 0x20000000) && !g_code_end) { g_code_begin = rva; g_code_end = rva + size; }
+        if (!g_build[0] && (flags & 0x40000000) && (flags & 0x40) && !(flags & 0x20000000))
+            FindBuildId(g_game + rva, size, g_build);
+    }
+    g_api.game = g_game;
+    return g_code_end != 0;
+}
+
+static void LoadMod(const WCHAR* name) {
+    WCHAR path[MAX_PATH * 2];
+    if (!Join(path, MAX_PATH * 2, g_mods, name, L"\\", name) || !Join(path, MAX_PATH * 2, path, L".dll")) return;
+    if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;   // not a Mod Loader mod
+    Text t; t << name << ": ";
+    WCHAR off[MAX_PATH * 2];
+    if (Join(off, MAX_PATH * 2, g_mods, name, L"\\disabled") && GetFileAttributesW(off) != INVALID_FILE_ATTRIBUTES) {
+        Line((t << "turned off (disabled file)").s);
+        return;
+    }
+    HMODULE h = LoadLibraryW(path);
+    if (!h) { t << "could not be loaded, Windows error "; Line(t.num(GetLastError(), 10).s); return; }
+    typedef int (*InitFn)(const ModLoaderApi*);
+    InitFn init = (InitFn)(void*)GetProcAddress(h, "ModLoaderInit");
+    if (!init) { Line((t << "is not a Mod Loader mod (no ModLoaderInit)").s); return; }
+    Line((t << (init(&g_api) ? "active" : "loaded but not active, see the lines above")).s);
+}
+
+static DWORD WINAPI Start(LPVOID) {
+    WCHAR path[MAX_PATH * 2];
+    if (Join(path, MAX_PATH * 2, g_mods, L"mod-loader.log"))
+        g_log = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    Line(ModLoaderVersion);
+    if (!ReadImage()) { Line("The game's code section was not found. No mods loaded."); return 0; }
+    Text t; Line((t << "Game build: " << (g_build[0] ? g_build : "not recognised")).s);
+
+    if (!Join(path, MAX_PATH * 2, g_mods, L"*")) return 0;
+    WIN32_FIND_DATAW f;
+    HANDLE find = FindFirstFileW(path, &f);
+    if (find == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if ((f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && f.cFileName[0] != L'.' && f.cFileName[0] != L'_')
+            LoadMod(f.cFileName);
+    } while (FindNextFileW(find, &f));
+    FindClose(find);
+    Line("Done.");
+    return 0;
+}
+
+extern "C" BOOL WINAPI DllMain(HINSTANCE self, DWORD why, LPVOID) {
+    if (why != DLL_PROCESS_ATTACH) return TRUE;
+    DisableThreadLibraryCalls((HMODULE)self);
+
+    WCHAR path[MAX_PATH * 2];
+    const UINT n = GetSystemDirectoryW(path, MAX_PATH);
+    if (!n || n >= MAX_PATH || !Join(path, MAX_PATH * 2, path, L"\\version.dll")) return FALSE;
+    HMODULE real = LoadLibraryW(path);
+    if (!real) return FALSE;
+    for (int i = 0; i < 17; ++i) g_real[i] = GetProcAddress(real, kReal[i]);
+
+    // Only act inside the game itself, never in a helper started from the same folder.
+    const DWORD len = GetModuleFileNameW(0, path, MAX_PATH);
+    if (!len || len >= MAX_PATH) return TRUE;
+    DWORD cut = len;
+    while (cut && path[cut - 1] != L'\\') --cut;
+    if (lstrcmpiW(path + cut, L"dirttown.exe")) return TRUE;
+    path[cut] = 0;
+    if (!Join(g_mods, MAX_PATH + 8, path, L"mods\\")) return TRUE;
+
+    // Mods load on a separate thread: loading DLLs inside DllMain can deadlock.
+    HANDLE th = CreateThread(0, 0, Start, 0, 0, 0);
+    if (th) CloseHandle(th);
+    return TRUE;
+}

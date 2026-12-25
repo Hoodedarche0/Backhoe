@@ -1,0 +1,22 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+    GetModuleHandleW
+    GetModuleFileNameW
+    GetSystemDirectoryW
+    LoadLibraryW
+    GetProcAddress
+    DisableThreadLibraryCalls
+    CreateThread
+    CloseHandle
+    GetLastError
+    CreateFileW
+    WriteFile
+    GetFileAttributesW
+    FindFirstFileW
+    FindNextFileW
+    FindClose
+    GetPrivateProfileIntW
+    VirtualProtect
+    FlushInstructionCache
+    GetCurrentProcess
+    lstrcmpiW

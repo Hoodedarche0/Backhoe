@@ -1,0 +1,30 @@
+// Tests the all-or-nothing patch rules and the build id reader. Needs no game files.
+#include "../loader/patch_core.h"
+#include <cstdio>
+#include <cstring>
+#define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); return 1; } } while (0)
+static int writes, fail_at = -1;
+static bool W(void*, uint8_t* at, const uint8_t* b, uint32_t n) { if (writes++ == fail_at) return false; memcpy(at, b, n); return true; }
+int main() {
+    static PatchLedger g; uint8_t m[64], before[64]; uint32_t at;
+    for (int i = 0; i < 64; ++i) m[i] = before[i] = (uint8_t)i;
+    ModLoaderPatch ok[2] = { { 8, 2, { 8, 9 }, { 1, 2 } }, { 20, 1, { 20 }, { 99 } } };
+    ModLoaderPatch bad[2] = { { 30, 1, { 30 }, { 1 } }, { 40, 1, { 0 }, { 1 } } };
+    CHECK(ApplyPatches(&g, m, 4, 60, bad, 2, W, 0, &at) == PATCH_MISMATCH && at == 40 && !memcmp(m, before, 64));
+    fail_at = 1;
+    CHECK(ApplyPatches(&g, m, 4, 60, ok, 2, W, 0, &at) == PATCH_WRITE_FAILED && !memcmp(m, before, 64) && !g.count);
+    fail_at = -1;
+    CHECK(ApplyPatches(&g, m, 4, 60, ok, 2, W, 0, &at) == PATCH_OK && m[8] == 1 && m[9] == 2 && m[20] == 99);
+    ModLoaderPatch clash = { 9, 2, { 2, 10 }, { 0 } };
+    CHECK(ApplyPatches(&g, m, 4, 60, &clash, 1, W, 0, &at) == PATCH_CONFLICT);
+    ModLoaderPatch self[2] = { { 30, 2, { 30, 31 }, { 0 } }, { 31, 1, { 31 }, { 0 } } };
+    CHECK(ApplyPatches(&g, m, 4, 60, self, 2, W, 0, &at) == PATCH_CONFLICT);
+    ModLoaderPatch out = { 59, 2, { 59, 60 }, { 0 } }, zero = { 30, 0, { 0 }, { 0 } }, big = { 0xffffffff, 4, { 0 }, { 0 } };
+    CHECK(ApplyPatches(&g, m, 4, 60, &out, 1, W, 0, &at) == PATCH_BAD_INPUT);
+    CHECK(ApplyPatches(&g, m, 4, 60, &zero, 1, W, 0, &at) == PATCH_BAD_INPUT);
+    CHECK(ApplyPatches(&g, m, 4, 60, &big, 1, W, 0, &at) == PATCH_BAD_INPUT);
+    char id[13]; const char s[] = "x\0" "8bc760ee0dcf\0" "CAMERA\0" "8bc760ee0dcf\0" "0.2.0\0";
+    CHECK(FindBuildId((const uint8_t*)s, sizeof s, id) && !strcmp(id, "8bc760ee0dcf"));
+    CHECK(!FindBuildId((const uint8_t*)"\0" "8bc760ee0dcf\0" "CAMERA\0", 21, id) && !id[0]);
+    puts("core tests passed");
+}
