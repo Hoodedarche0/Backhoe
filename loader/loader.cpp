@@ -22,7 +22,7 @@ static const char* const kReal[17] = {
 
 // The installer looks for this text to tell this loader from another one.
 extern "C" __declspec(dllexport) const char ModLoaderVersion[];
-extern "C" const char ModLoaderVersion[] = "Mod Loader for Dirt Town 0.2.0";
+extern "C" const char ModLoaderVersion[] = "Mod Loader for Dirt Town 0.2.1";
 
 // ---- small helpers (the loader uses no C runtime) ---------------------------
 static WCHAR g_mods[MAX_PATH + 8];          // "<game>\mods\"
@@ -31,6 +31,7 @@ static char g_build[13];
 static uint8_t* g_game;
 static uint32_t g_code_begin, g_code_end;
 static PatchLedger g_ledger;
+static volatile long g_patching;             // one mod patches at a time
 
 struct Text {                                // bounded text builder
     char s[512]; uint32_t n;
@@ -80,9 +81,17 @@ static bool WriteCode(void*, uint8_t* at, const uint8_t* bytes, uint32_t size) {
     return true;
 }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+static long Exchange(volatile long* v, long n) { return InterlockedExchange(v, n); }
+#else
+static long Exchange(volatile long* v, long n) { return __atomic_exchange_n(v, n, __ATOMIC_SEQ_CST); }
+#endif
+
 static int ApiPatch(const char* mod, const ModLoaderPatch* p, uint32_t n) {
     uint32_t at = 0;
+    while (Exchange(&g_patching, 1)) Sleep(1);
     const PatchResult r = ApplyPatches(&g_ledger, g_game, g_code_begin, g_code_end, p, n, WriteCode, 0, &at);
+    Exchange(&g_patching, 0);
     if (r == PATCH_OK) return 1;
     static const char* const why[] = { "", "invalid patch", "the game's code is different here",
                                        "another mod already changed this place", "the memory could not be written" };
@@ -127,7 +136,8 @@ static void LoadMod(const WCHAR* name) {
         Line((t << "turned off (disabled file)").s);
         return;
     }
-    HMODULE h = LoadLibraryW(path);
+    // A mod may bring its own DLLs or use Windows ones. The current folder and PATH are never searched.
+    HMODULE h = LoadLibraryExW(path, 0, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!h) { t << "could not be loaded, Windows error "; Line(t.num(GetLastError(), 10).s); return; }
     typedef int (*InitFn)(const ModLoaderApi*);
     InitFn init = (InitFn)(void*)GetProcAddress(h, "ModLoaderInit");
@@ -163,7 +173,7 @@ extern "C" BOOL WINAPI DllMain(HINSTANCE self, DWORD why, LPVOID) {
     WCHAR path[MAX_PATH * 2];
     const UINT n = GetSystemDirectoryW(path, MAX_PATH);
     if (!n || n >= MAX_PATH || !Join(path, MAX_PATH * 2, path, L"\\version.dll")) return FALSE;
-    HMODULE real = LoadLibraryW(path);
+    HMODULE real = LoadLibraryExW(path, 0, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!real) return FALSE;
     for (int i = 0; i < 17; ++i) g_real[i] = GetProcAddress(real, kReal[i]);
 

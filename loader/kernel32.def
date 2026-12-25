@@ -3,7 +3,6 @@ EXPORTS
     GetModuleHandleW
     GetModuleFileNameW
     GetSystemDirectoryW
-    LoadLibraryW
     GetProcAddress
     DisableThreadLibraryCalls
     CreateThread
@@ -20,3 +19,5 @@ EXPORTS
     FlushInstructionCache
     GetCurrentProcess
     lstrcmpiW
+    LoadLibraryExW
+    Sleep

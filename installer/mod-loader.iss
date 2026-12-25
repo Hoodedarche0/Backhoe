@@ -1,6 +1,6 @@
 ; Installer for Mod Loader. Build with Inno Setup 6.3 or newer:  ISCC installer\mod-loader.iss
 #define AppName "Mod Loader for Dirt Town"
-#define AppVersion "0.2.0"
+#define AppVersion "0.2.1"
 
 [Setup]
 AppId={{6C1C6E0B-6D0F-4C7E-9B0E-5C0A7B5D2F41}
@@ -11,11 +11,11 @@ VersionInfoVersion={#AppVersion}
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\dirttown.exe
 ; Windows 10 and 11, 64-bit. Installs for the current user, so there is no admin prompt.
+; Installing for all users is not offered: an admin uninstaller must never sit in a user-writable folder.
 MinVersion=10.0
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=commandline
 DefaultDirName={code:FindGame}
 AppendDefaultDirName=no
 DirExistsWarning=no

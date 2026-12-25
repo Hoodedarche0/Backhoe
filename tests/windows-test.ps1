@@ -18,7 +18,8 @@ function Play { return Run (Join-Path $game 'dirttown.exe') '/x' }
 
 if (Test-Path $game) { Remove-Item $game -Recurse -Force }
 New-Item $game -ItemType Directory | Out-Null
-$quiet = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$game`""
+# /ALLUSERS must be ignored: this installer is per user only.
+$quiet = "/ALLUSERS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$game`""
 
 Check 'setup refuses a folder without the game' ((Run $setup $quiet) -ne 0)
 Check 'and adds nothing to it' (-not (Test-Path "$game\version.dll"))
@@ -34,6 +35,7 @@ Check 'it is in the Windows apps list' ($entry.DisplayName -eq 'Mod Loader for D
 Write-Host "    version $($entry.DisplayVersion), publisher $($entry.Publisher)"
 
 Copy-Item (Join-Path $root 'build\test\mods\test-mod') "$game\mods" -Recurse
+Check 'nothing was installed for all users' (-not (Test-Path ($uninstallKey -replace 'HKCU:', 'HKLM:')))
 $seen = Play
 Get-Content "$game\mods\mod-loader.log" | ForEach-Object { Write-Host "    $_" }
 Check 'the loader ran the mod and the limit became 7' ($seen -eq 7)

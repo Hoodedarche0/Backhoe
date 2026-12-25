@@ -31,7 +31,7 @@ Dirt Town\
 
 The Start menu has a shortcut to the folder. To turn a mod off, put an empty file named `disabled` in its folder.
 
-Mods are programs with full access to your PC. Only install ones you trust.
+Mods are programs with full access to your files. Only install ones you trust, and do not run the game as administrator. See [SECURITY.md](SECURITY.md).
 
 ## Uninstall
 
@@ -72,7 +72,7 @@ python build.py
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
 ```
 
-The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.2.0` publishes a release.
+The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.2.1` publishes a release.
 
 ## Licence
 

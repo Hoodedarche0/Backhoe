@@ -24,6 +24,8 @@ typedef int64_t (*FARPROC)();
 #define FILE_ATTRIBUTE_NORMAL 0x80
 #define FILE_ATTRIBUTE_DIRECTORY 0x10
 #define INVALID_FILE_ATTRIBUTES ((DWORD)-1)
+#define LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR 0x100
+#define LOAD_LIBRARY_SEARCH_SYSTEM32 0x800
 struct FILETIME { DWORD lo, hi; };
 struct WIN32_FIND_DATAW {
     DWORD dwFileAttributes; FILETIME a, b, c; DWORD sizeHigh, sizeLow, r0, r1;
@@ -33,7 +35,8 @@ extern "C" {
 __declspec(dllimport) HMODULE GetModuleHandleW(const WCHAR*);
 __declspec(dllimport) DWORD GetModuleFileNameW(HMODULE, WCHAR*, DWORD);
 __declspec(dllimport) UINT GetSystemDirectoryW(WCHAR*, UINT);
-__declspec(dllimport) HMODULE LoadLibraryW(const WCHAR*);
+__declspec(dllimport) HMODULE LoadLibraryExW(const WCHAR*, HANDLE, DWORD);
+__declspec(dllimport) void Sleep(DWORD);
 __declspec(dllimport) FARPROC GetProcAddress(HMODULE, const char*);
 __declspec(dllimport) BOOL DisableThreadLibraryCalls(HMODULE);
 __declspec(dllimport) HANDLE CreateThread(void*, SIZE_T, DWORD (*)(LPVOID), LPVOID, DWORD, DWORD*);
