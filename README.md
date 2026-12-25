@@ -14,6 +14,21 @@ Windows may say **"Windows protected your PC"** because the installer is not cod
 
 There is no admin prompt. The loader installs for your Windows account only.
 
+## Save backups
+
+Every time you run setup, it first copies your saves to a new dated folder in `%APPDATA%\Dirt Town Save Backups`. The Start menu has a shortcut to it. If the copy fails, setup stops and asks before going on.
+
+It covers all Steam accounts on this Windows account: saves, your own sites, progress, paint and settings. Photos, movies and downloaded mods are left out. Setup never deletes a backup, and neither does uninstalling, so remove old ones yourself.
+
+**To restore one:**
+
+1. Close the game.
+2. Rename `%APPDATA%\Dirt Town` to something like `Dirt Town old`, so you still have it.
+3. Copy the dated backup folder into `%APPDATA%` and rename the copy to `Dirt Town`.
+4. Start the game. If Steam reports a cloud conflict, choose the files on this PC.
+
+Copying `mod-loader-manual.zip` or `version.dll` in by hand does not make a backup. Only the installer does.
+
 ## Add a mod
 
 Put the mod's folder inside the game's `mods` folder, so it looks like this:
@@ -37,7 +52,7 @@ Mods are programs with full access to your files. Only install ones you trust, a
 
 Close the game, then use **Settings > Apps > Installed apps** (Windows 11), **Settings > Apps** (Windows 10) or **Control Panel > Programs and Features**. Look for **Mod Loader for Dirt Town**.
 
-Your mods stay in the `mods` folder and do nothing without the loader. Delete the folder if you do not want them.
+Your saves and save backups are not touched. Your mods stay in the `mods` folder and do nothing without the loader. Delete the folder if you do not want them.
 
 ## Other mod loaders
 
@@ -72,7 +87,7 @@ python build.py
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
 ```
 
-The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.2.1` publishes a release.
+The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.3.0` publishes a release.
 
 ## Licence
 

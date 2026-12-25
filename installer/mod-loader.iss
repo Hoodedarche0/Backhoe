@@ -1,6 +1,6 @@
 ; Installer for Mod Loader. Build with Inno Setup 6.3 or newer:  ISCC installer\mod-loader.iss
 #define AppName "Mod Loader for Dirt Town"
-#define AppVersion "0.2.1"
+#define AppVersion "0.3.0"
 
 [Setup]
 AppId={{6C1C6E0B-6D0F-4C7E-9B0E-5C0A7B5D2F41}
@@ -44,9 +44,11 @@ Source: "..\dist\version.dll"; DestDir: "{app}"; Flags: ignoreversion; BeforeIns
 
 [Dirs]
 Name: "{app}\mods"; Flags: uninsneveruninstall
+Name: "{userappdata}\Dirt Town Save Backups"; Flags: uninsneveruninstall
 
 [Icons]
 Name: "{group}\Dirt Town mods folder"; Filename: "{app}\mods"
+Name: "{group}\Dirt Town save backups"; Filename: "{userappdata}\Dirt Town Save Backups"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 
 [Run]
@@ -60,6 +62,10 @@ Type: dirifempty; Name: "{app}\mods"
 const
   Backup = 'version.dll.before-mod-loader';
   Marker = 'Mod Loader for Dirt Town';
+
+var
+  BackupDir: String;       // where this run put the saves, empty if there were none
+  BackupFiles: Integer;
 
 function HasGame(Dir: String): Boolean;
 begin
@@ -150,13 +156,87 @@ begin
   end;
 end;
 
+// Big folders inside an account that hold no saves.
+function IsSkipped(Name: String): Boolean;
+begin
+  Name := Lowercase(Name);
+  Result := (Name = 'movies') or (Name = 'photos') or (Name = 'remote-mods') or (Name = 'workshop-mods');
+end;
+
+// Level 0 is the folder of accounts, level 1 is one account. False on the first file that cannot be copied.
+function CopyTree(Source, Target: String; Level: Integer): Boolean;
+var
+  Find: TFindRec;
+  Copied: Int64;
+  Size: Integer;
+begin
+  Result := ForceDirectories(Target);
+  if not Result or not FindFirst(Source + '\*', Find) then exit;
+  try
+    repeat
+      if (Find.Name = '.') or (Find.Name = '..') then continue;
+      if Find.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then begin
+        // Links ($400) are not followed: they could lead anywhere.
+        if (Find.Attributes and $400 <> 0) or ((Level = 1) and IsSkipped(Find.Name)) then continue;
+        Result := CopyTree(Source + '\' + Find.Name, Target + '\' + Find.Name, Level + 1);
+      end else begin
+        Result := FileCopy(Source + '\' + Find.Name, Target + '\' + Find.Name, True);
+        if Result and (Find.SizeHigh = 0) then begin
+          Copied := Find.SizeLow;
+          Result := FileSize(Target + '\' + Find.Name, Size) and (Size = Copied);
+        end;
+        if Result then
+          BackupFiles := BackupFiles + 1
+        else
+          Log('Could not back up ' + Source + '\' + Find.Name);
+      end;
+    until not Result or not FindNext(Find);
+  finally
+    FindClose(Find);
+  end;
+end;
+
+// Copies the saves into a new dated folder. Earlier backups are never changed or removed.
+function BackUpSaves: Boolean;
+var
+  Source, Target: String;
+begin
+  Result := True;
+  BackupDir := '';
+  BackupFiles := 0;
+  Source := ExpandConstant('{userappdata}\Dirt Town');
+  if not DirExists(Source) then begin
+    Log('No saves to back up.');
+    exit;
+  end;
+  Target := ExpandConstant('{userappdata}\Dirt Town Save Backups\') + GetDateTimeString('yyyy-mm-dd_hh-nn-ss', '-', '-');
+  // It only gets its final name once every file is in, so a half-made copy never looks complete.
+  Result := CopyTree(Source, Target + '.partial', 0) and RenameFile(Target + '.partial', Target);
+  if Result then begin
+    BackupDir := Target;
+    Log(Format('Backed up %d save files to %s', [BackupFiles, Target]));
+  end else
+    DelTree(Target + '.partial', True, True, True);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and (BackupDir <> '') then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
+      'Your saves were backed up to:' + #13#10 + BackupDir;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if not HasGame(ExpandConstant('{app}')) then
     Result := 'dirttown.exe was not found in the chosen folder.'
   else if GameIsRunning then
-    Result := 'Dirt Town is running. Close it, then try again.';
+    Result := 'Dirt Town is running. Close it, then try again.'
+  else if not BackUpSaves then
+    if SuppressibleMsgBox('Your saves could not be backed up. Is there enough disk space?' + #13#10#13#10 +
+      'Install anyway, without a backup?', mbError, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then
+      Result := 'Your saves could not be backed up, so nothing was installed.';
 end;
 
 function InitializeUninstall: Boolean;

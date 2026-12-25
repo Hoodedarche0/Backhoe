@@ -27,9 +27,32 @@ Check 'and adds nothing to it' (-not (Test-Path "$game\version.dll"))
 Copy-Item (Join-Path $root 'build\test\dirttown.exe') $game
 Check 'the stand-in game sees a limit of 4 on its own' ((Play) -eq 4)
 
+# Pretend saves. Stops rather than touch real ones if this is run on a PC that has the game.
+$data = Join-Path $env:APPDATA 'Dirt Town'
+$backups = Join-Path $env:APPDATA 'Dirt Town Save Backups'
+if ((Test-Path $data) -or (Test-Path $backups)) { throw 'This PC has Dirt Town data. Run this test on a clean machine.' }
+New-Item "$data\1234\saves\site one\deep", "$data\1234\photos", "$data\1234\workshop-mods" -ItemType Directory -Force | Out-Null
+Set-Content "$data\1234\saves\site one\deep\world.save" ('x' * 200000)
+Set-Content "$data\1234\saves\empty.save" '' -NoNewline
+Set-Content "$data\1234\owned.toml" 'dozer = 1'
+Set-Content "$data\1234\photos\big.png" 'photo'
+Set-Content "$data\1234\workshop-mods\mod.bin" 'mod'
+
+$locked = [IO.File]::Open("$data\1234\owned.toml", 'Open', 'ReadWrite', 'None')
+Check 'setup stops if a save cannot be backed up' ((Run $setup $quiet) -ne 0)
+$locked.Close()
+Check 'and then installs nothing' (-not (Test-Path "$game\version.dll"))
+Check 'and leaves no half-made backup' (@(Get-ChildItem $backups -ErrorAction SilentlyContinue).Count -eq 0)
+
 Set-Content "$game\version.dll" 'pretend this is another mod loader'
 Check 'setup succeeds' ((Run $setup $quiet) -eq 0)
 Check 'the other loader was set aside' (Test-Path "$game\version.dll.before-mod-loader")
+$copy = @(Get-ChildItem $backups)
+Check 'one dated backup was made' ($copy.Count -eq 1 -and $copy[0].Name -match '^\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d$')
+foreach ($f in 'saves\site one\deep\world.save', 'saves\empty.save', 'owned.toml') {
+    Check "backup of $f is identical" ((Get-FileHash "$data\1234\$f").Hash -eq (Get-FileHash "$($copy[0].FullName)\1234\$f").Hash)
+}
+Check 'photos and downloaded mods are left out' (-not (Test-Path "$($copy[0].FullName)\1234\photos") -and -not (Test-Path "$($copy[0].FullName)\1234\workshop-mods"))
 $entry = Get-ItemProperty $uninstallKey
 Check 'it is in the Windows apps list' ($entry.DisplayName -eq 'Mod Loader for Dirt Town')
 Write-Host "    version $($entry.DisplayVersion), publisher $($entry.Publisher)"
@@ -45,6 +68,7 @@ Check 'a disabled mod stays off' ((Play) -eq 4)
 Remove-Item "$game\mods\test-mod\disabled"
 
 Check 'installing again over the top succeeds' ((Run $setup $quiet) -eq 0)
+Check 'and makes a second backup, keeping the first' (@(Get-ChildItem $backups).Count -eq 2 -and (Test-Path $copy[0].FullName))
 Check 'the set-aside loader is still the original' ((Get-Content "$game\version.dll.before-mod-loader") -like 'pretend*')
 
 $uninstaller = $entry.UninstallString.Trim('"')
@@ -53,7 +77,8 @@ for ($i = 0; $i -lt 40 -and (Test-Path $uninstallKey); $i++) { Start-Sleep -Mill
 Check 'it left the Windows apps list' (-not (Test-Path $uninstallKey))
 Check 'the other loader was put back' ((Get-Content "$game\version.dll") -like 'pretend*')
 Check 'mods are kept' (Test-Path "$game\mods\test-mod\test-mod.dll")
+Check 'saves and backups are kept' ((Test-Path "$data\1234\owned.toml") -and @(Get-ChildItem $backups).Count -eq 2)
 Check 'the log was removed' (-not (Test-Path "$game\mods\mod-loader.log"))
 Check 'the game file is untouched' ((Get-FileHash "$game\dirttown.exe").Hash -eq (Get-FileHash (Join-Path $root 'build\test\dirttown.exe')).Hash)
-Remove-Item $game -Recurse -Force
+Remove-Item $game, $data, $backups -Recurse -Force
 Write-Host 'All Windows tests passed.'
