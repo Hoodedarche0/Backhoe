@@ -22,3 +22,12 @@
 
 - [ ] Refine the app window
 - [ ] Update the mods for new game builds
+
+## Mod ideas
+
+Each mod gets its own repository, like Big Crew.
+
+- [ ] **Drill depth readout:** bring back the drill's distance indicator, which the December 10 update removed
+  - Build `8bc760ee0dcf` still works the depth out: its log text includes "bore %d drilled on to %.2f m". So the number should be readable, and only the display is missing.
+  - The loader has no way to draw on screen yet. Either find the game's own readout and turn it back on, or add drawing to the loader first.
+  - To settle before starting: what it looked like (a number, a bar, marks on the steel) and which drill it was on
