@@ -213,7 +213,7 @@ if ($env:GITHUB_ACTIONS) {
     function Sign($name) {
         $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=$name" -CertStoreLocation Cert:\CurrentUser\My
         $public = Join-Path $env:TEMP 'pretend.cer'
-        Export-Certificate $cert -FilePath $public | Out-Null
+        Export-Certificate -Cert $cert -FilePath $public | Out-Null
         Copy-Item $setup $sample -Force
         Set-AuthenticodeSignature $sample $cert -HashAlgorithm SHA256 | Out-Null
         return $public
@@ -228,7 +228,6 @@ if ($env:GITHUB_ACTIONS) {
     Check 'nor after one byte was changed' ((Verify) -eq 1)
     $root2 = Import-Certificate (Sign 'Someone Else') -CertStoreLocation Cert:\LocalMachine\Root
     Check 'a valid signature by someone else is refused' ((Verify) -eq 1)
-    Copy-Item (Join-Path $root 'dist\ModLoader.exe') $sample -Force
     $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=SignPath Foundation' | Select-Object -First 1
     Copy-Item "$env:WINDIR\System32\where.exe" $sample -Force
     Set-AuthenticodeSignature $sample $cert -HashAlgorithm SHA256 | Out-Null
