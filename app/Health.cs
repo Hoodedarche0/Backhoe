@@ -35,6 +35,8 @@ public static class Health
         if (build == "") Bad(list, "This version of the game is not recognised.", "Mods will stay off, and the game plays as normal. Look for a Backhoe update.", null, null);
         else if (build != null) Good(list, "The game version is " + build + ".", "");
 
+        if (store.LeftOff()) Bad(list, "Mods are left off, after two crashes in a row.", "The game crashed twice while starting. Turn off the mod you added or changed last, then try again.", "Try the mods again", store.TryAgain);
+
         List<string> log = store.LastLog();
         foreach (ModInfo m in mods)
         {
@@ -42,6 +44,7 @@ public static class Health
             if (m.Folder.StartsWith("_")) continue;      // turned off on purpose
             if (m.Nested) Bad(list, m.Name + " is one folder too deep, so it will not load.", "", "Fix it", delegate { store.MoveUp(mod); });
             else if (m.OtherLoader) Bad(list, m.Name + " was made for another mod loader.", "Backhoe cannot run it. Setting it aside puts a _ in front of its folder name, and deletes nothing.", "Set it aside", delegate { store.SetAside(mod); });
+            else if (m.Crashed) Bad(list, m.Name + " crashed the game, so it was turned off.", "The game crashed while it was starting. Look for an update, or try it once more.", "Turn it on again", delegate { store.Switch(mod, true); });
             else if (!m.Works && !m.CanSwitch) Bad(list, m.Name + " will not load.", m.State.Replace("Will not load: ", "") + ".", null, null);
             else if (m.Works && !string.IsNullOrEmpty(build) && m.GameBuilds.Count > 0 && !m.GameBuilds.Contains(build))
                 Bad(list, m.Name + " is for another version of the game.", "It does nothing until it is updated. The game may have been updated since.", "Turn it off", delegate { store.Switch(mod, false); });

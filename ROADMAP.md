@@ -15,6 +15,7 @@
 - [ ] Load a save made with five players, with the full crew and then with fewer people
 - [ ] Five players for an hour or more
 - [ ] Six to eight players
+- [ ] Safe start with a real crash of the real game. Tested with the stand-in game so far
 - [x] Restored a real save with the app, December 25 2026
 - [ ] See how Steam Cloud reacts to a restored save
 - [x] The repositories stay on the current account. The public name is StressfulGengar
@@ -36,6 +37,13 @@
   - Code signing, above
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
+
+## Done in 0.14.0
+
+- [x] Safe start: turn off a mod that crashes the game while loading, and start without mods after two early crashes in a row
+  - The game's own "crash: abort" ends like a normal exit, so it is not counted
+- [x] Presets
+- [x] Crew codes: settings by name, and a button to use a friend's
 
 ## Done in 0.13.0
 
@@ -85,9 +93,6 @@
 ## Later
 
 - [ ] Ideas from looking at Dirt Town Universal Mod Loader (smallloopworks, Nexus 77), the closest to Backhoe. Ideas only: it has no open source licence, and its page asks for permission. In this order
-  - [ ] Safe start: if the game crashed while starting with mods, turn off the mod that was loading, and say which
-  - [ ] Presets: save which mods are on, with their settings, and switch between them. For example, one for solo and one for the crew
-  - [ ] Put settings in the crew code, so Compare also shows a different setting
   - [ ] Steam Deck and Linux: the loader may work through Proton with a launch option, but the app is made for Windows. Only if someone needs it
   - Later: an in-game menu, which needs drawing on screen, and starting another loader's version.dll beside ours, which is risky
   - Learn from its comments: an unknown game build and antivirus alarms are what people hit most. Both belong in the health check and the README

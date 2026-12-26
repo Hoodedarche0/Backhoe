@@ -1,10 +1,11 @@
 // The Backhoe window. Saves tab: back up, restore, delete. Mods tab: what is installed.
 //
 // For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --list-mods <file.txt> | --mod-on <folder> | --mod-off <folder>
-//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew | settings] [scale]
+//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew | settings | presets] [scale]
 //                         --settings <folder> <answer.txt> | --set <folder> <key> <value> <answer.txt> | --play | --mod-list <file.txt> | --read-mod-release <file.json> <folder> <version> <owner/repo> <answer.txt> | --update-mods <answer.txt> [folder to get]
-//                         --add-mod <file.zip> <answer.txt> | --crew-code <file.txt> | --compare-code <code.txt> <answer.txt> | --health <answer.txt> [fix]
+//                         --add-mod <file.zip> <answer.txt> | --crew-code <file.txt> | --compare-code <code.txt> <answer.txt> | --match-code <code.txt> | --health <answer.txt> [fix]
 //                         --update | --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
+//                         --presets <answer.txt> | --preset-save <name> | --preset-use <name> <answer.txt> | --preset-delete <name>
 // Exit codes: 0 done, 1 refused or failed.
 using System;
 using System.Collections.Generic;
@@ -20,7 +21,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Backhoe Mod Loader")]
 [assembly: AssemblyProduct("Backhoe Mod Loader")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.13.0.0")]
+[assembly: AssemblyVersion("0.14.0.0")]
 
 static class Program
 {
@@ -137,7 +138,7 @@ static class Program
         }
         if (args[0] == "--crew-code" && args.Length == 2)
         {
-            File.WriteAllText(args[1], CrewCode.Make(CrewWindow.CrewCodeOf(new ModStore())));
+            File.WriteAllText(args[1], CrewCode.Make(new ModStore().Now()));
             return 0;
         }
         if (args[0] == "--compare-code" && args.Length == 3)
@@ -146,6 +147,27 @@ static class Program
             List<CrewMod> crew = CrewCode.Read(File.ReadAllText(args[1]));
             if (crew == null) return 1;
             File.WriteAllLines(args[2], CrewCode.Compare(crew, mods.List(), mods.Settings).Select(l => (l.Good ? "ok|" : "different|") + l.What + "|" + l.Why));
+            return 0;
+        }
+        if (args[0] == "--match-code" && args.Length == 2)
+        {
+            var mods = new ModStore();
+            foreach (CrewLine l in CrewCode.Compare(CrewCode.Read(File.ReadAllText(args[1])), mods.List(), mods.Settings))
+                if (l.Change.Count > 0) ModSettings.Save(Path.Combine(mods.ModsFolder, l.Folder), l.Change);
+            return 0;
+        }
+        if (args[0].StartsWith("--preset") && args.Length > 1)
+        {
+            var presets = new PresetStore(new ModStore());
+            if (args[0] == "--preset-save") { presets.Save(args[1]); return 0; }
+            if (args[0] == "--preset-delete") { presets.Delete(args[1]); return 0; }
+            if (args[0] == "--presets") File.WriteAllLines(args[1], presets.List().Select(p => p.Name + "|" + string.Join(", ", p.Mods.Select(m => m.Folder)) + "|" + string.Join("; ", presets.Plan(p.Mods).Words)));
+            if (args[0] == "--preset-use")
+            {
+                Preset p = presets.List().FirstOrDefault(x => x.Name == args[1]);
+                if (p == null) return 1;
+                File.WriteAllLines(args[2], presets.Use(p.Mods).Words);
+            }
             return 0;
         }
         if (args[0] == "--health" && args.Length >= 2)

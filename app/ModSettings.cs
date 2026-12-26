@@ -26,6 +26,8 @@ public class Setting
     public SettingKind Kind;
     public int Min = -1000000, Max = 1000000;
 
+    public string Show(string v) { return v == "" ? "not set" : Kind != SettingKind.Switch ? v : v == "0" ? "off" : "on"; }
+
     // Null if a value is fine, or what is wrong with it.
     public string Problem(string v)
     {
@@ -103,6 +105,24 @@ public static class ModSettings
             above.Clear();
         }
         return list;
+    }
+
+    // Which of these values are different here, and may be used here. A mod's own range always counts.
+    public static Dictionary<string, string> Changes(List<Setting> mine, IDictionary<string, string> wanted)
+    {
+        var change = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Setting s in mine)
+        {
+            string v = wanted.Where(w => Same(w.Key, s.Key)).Select(w => w.Value).FirstOrDefault();
+            if (v != null && v != s.Value && s.Problem(v) == null) change[s.Key] = v;
+        }
+        return change;
+    }
+
+    // "Charges at once 24 (now 12)"
+    public static string Say(List<Setting> mine, IDictionary<string, string> change)
+    {
+        return string.Join(", ", mine.Where(s => change.ContainsKey(s.Key)).Select(s => s.Label + " " + s.Show(change[s.Key]) + " (now " + s.Show(s.Value) + ")"));
     }
 
     // Changes the values in config.ini and leaves every other letter of it alone.

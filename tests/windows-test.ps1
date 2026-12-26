@@ -321,6 +321,58 @@ Check 'a read-only file can be changed' ((Play) -eq 6)
 Remove-Item "$game\mods\test-mod\settings.ini"
 [IO.File]::WriteAllBytes($config, $keep)
 
+# ---- Safe start
+$record = "$game\mods\mod-loader.starting"
+$mark = "$game\mods\test-mod\disabled"
+New-Item 'HKCU:\Software\Microsoft\Windows\Windows Error Reporting' -Force | Out-Null
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\Windows Error Reporting' DontShowUI 1
+function Limit($n, $crash = 0) { Set-Content $config "[settings]`r`nlimit = $n`r`ncrash = $crash" }
+function Log { $l = Get-Content "$game\mods\mod-loader.log"; $l | ForEach-Object { Write-Host "    $_" }; return $l }
+# With limit 4 the stand-in game keeps running for 5 seconds. Ending it by force looks like a crash.
+function Crash {
+    Limit 4
+    $p = Start-Process "$game\dirttown.exe" -PassThru
+    Start-Sleep 2
+    $there = Test-Path $record
+    Stop-Process -Id $p.Id -Force
+    $p.WaitForExit()
+    Limit 7
+    return $there
+}
+Limit 7
+Check 'a normal start leaves no record' ((Play) -eq 7 -and -not (Test-Path $record))
+Limit 7 1
+$seen = Play
+Check "a mod that crashes takes the game with it, exit code $seen" ($seen -ne 7 -and $seen -ne 4 -and (Test-Path $record))
+Limit 7
+Check 'the next start turns that mod off' ((Play) -eq 4 -and (Get-Content $mark) -like 'crashed:*' -and (@((Log) -like '*was turned off: the game crashed*').Count -eq 1) -and -not (Test-Path $record))
+Run $app "--list-mods `"$answer`"" | Out-Null
+Check 'the app says why' (@((Get-Content $answer) -like 'test-mod|*crashed while it was starting').Count -eq 1)
+Check 'so does the health check' (@((Health) -like 'problem|Test Mod crashed the game*Turn it on again').Count -eq 1)
+Check 'it can be turned on again' ((Run $app '--mod-on test-mod') -eq 0 -and -not (Test-Path $mark) -and (Play) -eq 7)
+
+Check 'after one crash with no mod to blame' (Crash)
+Check 'the mods still run' ((Play) -eq 7 -and -not (Test-Path $record))
+Check 'one crash, a good start and another crash' (Crash)
+Check 'do not count as two in a row' ((Play) -eq 7 -and -not (Test-Path $record))
+Check 'after two crashes in a row' ((Crash) -and (Crash))
+Check 'the game starts without mods' ((Play) -eq 4 -and (@((Log) -like '*left off*').Count -eq 1) -and -not (Test-Path $mark))
+Check 'and again, until someone asks' ((Play) -eq 4 -and (Test-Path $record))
+Check 'the health check says so' (@((Health) -like 'problem|Mods are left off*Try the mods again').Count -eq 1)
+Health 'fix' | Out-Null
+Check 'and can put the mods back' (-not (Test-Path $record) -and (Play) -eq 7)
+
+Limit 4
+$first = Start-Process "$game\dirttown.exe" -PassThru
+Start-Sleep 1
+Check 'a second copy of the game leaves the first one alone' ((Play) -eq 60 -and -not (Test-Path $mark))
+$first.WaitForExit()
+Limit 7
+Check 'and nothing is left over' (-not (Test-Path $record) -and (Play) -eq 7)
+Set-Content $record 'BHS1 and then something else'
+Check 'a damaged record is ignored' ((Play) -eq 7 -and -not (Test-Path $record) -and -not (Test-Path $mark))
+[IO.File]::WriteAllBytes($config, $keep)
+
 # ---- Crew codes
 $code = Join-Path $env:TEMP 'code.txt'
 function CompareCode { Run $app "--compare-code `"$code`" `"$answer`"" | Out-Null; $l = Get-Content $answer; $l | ForEach-Object { Write-Host "    $_" }; return $l }
@@ -351,6 +403,52 @@ Copy-Item $source "$game\mods" -Recurse
 New-Item "$game\mods\nested\nested" -ItemType Directory | Out-Null
 Set-Content "$game\mods\nested\nested\nested.dll" 'x'
 Check 'the mod is back for the rest of the tests' ((Play) -eq 7)
+
+# ---- Settings from a friend, and presets
+$config = "$game\mods\test-mod\config.ini"
+Set-Content $config "[settings]`r`nlimit = 5"
+Set-Content "$game\mods\test-mod\settings.ini" "[limit]`r`nlabel = The limit`r`nmin = 2`r`nmax = 8`r`ndefault = 7"
+Run $app "--crew-code `"$code`"" | Out-Null
+Set-Content $config "[settings]`r`nlimit = 6"
+Check 'a different setting is shown by its name' (@((CompareCode) -like 'ok|Test Mod*The limit is 5 for them, 6 here*').Count -eq 1)
+Check 'and can be copied from the friend' ((Run $app "--match-code `"$code`"") -eq 0 -and (Play) -eq 5)
+Set-Content "$game\mods\test-mod\settings.ini" "[limit]`r`nlabel = The limit`r`nmin = 6`r`nmax = 8`r`ndefault = 7"
+Set-Content $config "[settings]`r`nlimit = 6"
+Run $app "--match-code `"$code`"" | Out-Null
+Check 'but never one outside the range of the mod' ((Play) -eq 6)
+Remove-Item "$game\mods\test-mod\settings.ini"
+
+$presets = "$env:APPDATA\Dirt Town Mod Presets"
+function Presets { Run $app "--presets `"$answer`"" | Out-Null; $l = Get-Content $answer; $l | ForEach-Object { Write-Host "    $_" }; return $l }
+Set-Content $config "; mine`r`n[settings]`r`nlimit = 7"
+Check 'a preset can be saved' ((Run $app '--preset-save "Crew night"') -eq 0 -and (Test-Path "$presets\Crew night.txt"))
+Check 'it is the one in use' ((Presets) -like 'Crew night|test-mod|')
+Set-Content $config "; mine`r`n[settings]`r`nlimit = 5"
+Run $app '--mod-off test-mod' | Out-Null
+Run $app '--preset-save Solo' | Out-Null
+$l = Presets
+Check 'each says what it would change' (@($l -like 'Crew night|test-mod|Turn on: Test Mod; Test Mod: limit 7 (now 5)').Count -eq 1 -and $l -contains 'Solo||')
+Check 'using one turns the mod on, with its settings' ((Run $app "--preset-use `"Crew night`" `"$answer`"") -eq 0 -and (Play) -eq 7 -and (Get-Content $config -Raw) -like '; mine*')
+Check 'using the other turns it off' ((Run $app "--preset-use Solo `"$answer`"") -eq 0 -and (Play) -eq 4)
+$locked = [IO.File]::Open($config, 'Open', 'Read', 'Read')
+Set-Content "$presets\Other.txt" (Get-Content "$presets\Crew night.txt")
+$locked.Close()
+Set-Content $config "; mine`r`n[settings]`r`nlimit = 5"
+$locked = [IO.File]::Open($config, 'Open', 'Read', 'Read')
+Check 'a file in use stops it' ((Run $app "--preset-use Other `"$answer`"") -eq 1)
+$locked.Close()
+Check 'and then nothing changes' ((Test-Path "$game\mods\test-mod\disabled") -and (Get-Content $config -Raw) -like '*limit = 5*' -and -not (Test-Path "$config.new"))
+Move-Item "$game\mods\test-mod" "$game\test-mod-away"
+Check 'a mod that is gone is named, not an error' (@((Presets) -like 'Crew night|*Not installed here*Test Mod').Count -eq 1 -and (Run $app "--preset-use `"Crew night`" `"$answer`"") -eq 0)
+Move-Item "$game\test-mod-away" "$game\mods\test-mod"
+foreach ($name in '..\up', 'a:b', 'CON', '.hidden', 'end.', ('x' * 41)) { Check "a preset cannot be called $name" ((Run $app "--preset-save `"$name`"") -eq 1) }
+Check 'and none of those made a file' (@(Get-ChildItem $presets).Count -eq 3 -and -not (Test-Path "$env:APPDATA\up.txt"))
+Set-Content "$presets\Broken.txt" 'hello'
+Check 'a broken preset is left out' (@((Presets) -like 'Broken*').Count -eq 0)
+Remove-Item "$presets\Broken.txt"
+Check 'a preset can be deleted' ((Run $app '--preset-delete Other') -eq 0 -and -not (Test-Path "$presets\Other.txt"))
+Run $app "--preset-use `"Crew night`" `"$answer`"" | Out-Null
+Check 'the mod is on for the rest of the tests' ((Play) -eq 7)
 
 # ---- The list for people, and mods for other loaders
 New-Item "$game\mods\roadroller" -ItemType Directory | Out-Null
@@ -477,7 +575,7 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5', 'settings 1.5') {
+foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"
@@ -495,5 +593,5 @@ Check 'its settings are gone' (-not (Test-Path 'HKCU:\Software\Mod Loader for Di
 Check 'the app is gone' (-not (Test-Path $app))
 Check 'the log was removed' (-not (Test-Path "$game\mods\mod-loader.log"))
 Check 'the game file is untouched' ((Get-FileHash "$game\dirttown.exe").Hash -eq (Get-FileHash (Join-Path $root 'build\test\dirttown.exe')).Hash)
-Remove-Item $game, $data, $backups -Recurse -Force
+Remove-Item $game, $data, $backups, $presets -Recurse -Force
 Write-Host 'All Windows tests passed.'

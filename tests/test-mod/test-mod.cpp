@@ -19,6 +19,7 @@ static uint32_t Find(const uint8_t* game, const char* mark) {
 MOD_LOADER_EXPORT int ModLoaderInit(const ModLoaderApi* api) {
     if (!ModLoaderSame(api->build_id, "0123456789ab")) { api->Log(kMod, "wrong build id"); return 0; }
     const uint8_t limit = (uint8_t)api->ConfigInt(kMod, "limit", 0, 0, 8);
+    if (api->ConfigInt(kMod, "crash", 0, 0, 1)) *(volatile int*)8 = 1;      // for the safe start tests
     // sub rsp, 40 (4 bytes) ; call Inner
     const uint32_t hook = Find(api->game, "MODLOADERHOOK"), at = Find(api->game, kMark);
     if (!hook || !at || api->abi < 2) { api->Log(kMod, "marker not found"); return 0; }

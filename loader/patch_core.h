@@ -69,6 +69,43 @@ inline bool CallPatch(uint32_t call_rva, uint32_t target_rva, const uint8_t* ima
     return true;
 }
 
+// ---- safe start -------------------------------------------------------------
+// The loader keeps one short record in mods\mod-loader.starting while the game starts, and removes it
+// when the game has run for a while or was closed normally. If it is still there, the game crashed.
+enum StartPhase : uint16_t {
+    START_LOADING = 'L',    // the mod in `mod` is being started
+    START_WATCHING = 'W',   // all mods are started, and the game has not run for long yet
+    START_WITHOUT = 'S'     // mods are left off until the person asks to try them again
+};
+struct StartRecord {
+    char16_t mark[4];       // "BHS1"
+    char16_t crashes;       // '0' to '9': starts in a row that crashed before this one
+    uint16_t phase;
+    char16_t mod[262];      // the folder name, then zeros
+};
+
+struct StartPlan { bool turn_off; bool without; uint32_t crashes; };
+
+// What the last start says about this one. size: how much of the file could be read.
+inline StartPlan PlanStart(const StartRecord& r, uint32_t size) {
+    StartPlan p = { false, false, 0 };
+    static const char mark[] = "BHS1";
+    if (size != sizeof(r)) return p;
+    for (int i = 0; i < 4; ++i) if (r.mark[i] != (char16_t)mark[i]) return p;
+    if (r.crashes < '0' || r.crashes > '9') return p;
+    if (r.phase == START_WITHOUT) { p.without = true; return p; }
+    if (r.phase == START_WATCHING) {
+        p.crashes = (uint32_t)(r.crashes - '0') + 1;
+        p.without = p.crashes >= 2;
+        return p;
+    }
+    if (r.phase != START_LOADING || !r.mod[0] || r.mod[0] == '.' || r.mod[261]) return p;
+    for (uint32_t i = 0; r.mod[i]; ++i)                    // a folder name, never a path
+        if (r.mod[i] == '\\' || r.mod[i] == '/' || r.mod[i] == ':' || r.mod[i] < 32) return p;
+    p.turn_off = true;
+    return p;
+}
+
 // jmp [rip+0] ; address. 14 bytes that reach any function from close to the game.
 inline void WriteStub(uint8_t* at, const void* function) {
     static const uint8_t jump[6] = { 0xff, 0x25, 0, 0, 0, 0 };

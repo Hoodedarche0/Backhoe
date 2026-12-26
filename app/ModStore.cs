@@ -11,6 +11,7 @@ public class ModInfo
     public string Folder, Name, Version, State, Page = "";   // Page: where it says it comes from
     public bool Works;       // the loader will run it
     public bool CanSwitch;   // it can be turned on or off here
+    public bool Crashed;     // the loader turned it off, because the game crashed while it was starting
     public bool Nested;      // it is one folder too deep
     public bool HasSettings; // it has settings that can be changed here
     public bool OtherLoader; // it is a real mod, but not for Backhoe
@@ -66,7 +67,8 @@ public class ModStore
                 string mark = Path.Combine(dir, "disabled");
                 m.Works = !File.Exists(mark) && !Directory.Exists(mark);
                 m.CanSwitch = !Directory.Exists(mark);
-                m.State = m.Works ? "On" : "Off";
+                m.Crashed = !m.Works && ReadIni(mark).Any(l => l.StartsWith("crashed:"));
+                m.State = m.Works ? "On" : m.Crashed ? "Off. The game crashed while it was starting" : "Off";
                 if (KindOf(Path.Combine(dir, folder + ".dll")) == ModKind.Other)
                 {
                     m.Works = m.CanSwitch = false;
@@ -141,13 +143,38 @@ public class ModStore
         else Directory.Delete(old);
     }
 
-    // The settings in a mod's config.ini.
-    public SortedDictionary<string, string> Settings(string folder)
+    public List<Setting> Settings(string folder) { return ModSettings.Load(Path.Combine(ModsFolder, folder)); }
+
+    // The mods that are on, with their settings. For crew codes and presets.
+    public List<CrewMod> Now()
     {
-        var found = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var kv in Section(ReadIni(Path.Combine(ModsFolder, folder, "config.ini")), "settings")) found[kv.Key] = Short(kv.Value);
-        return found;
+        var now = new List<CrewMod>();
+        foreach (ModInfo m in List().Where(m => m.Works))
+        {
+            var c = new CrewMod { Folder = m.Folder, Name = m.Name, Version = m.Version, Page = ModUpdates.PageOf(m) };
+            foreach (Setting s in Settings(m.Folder)) if (s.Value != "") c.Settings[s.Key] = s.Value;
+            now.Add(c);
+        }
+        return now;
     }
+
+    // After two crashes in a row the loader leaves this note, and runs no mods while it is there.
+    string StartNote { get { return Path.Combine(ModsFolder, "mod-loader.starting"); } }
+    public bool LeftOff()
+    {
+        try
+        {
+            if (!GameFound || !File.Exists(StartNote)) return false;
+            using (var f = new FileStream(StartNote, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var b = new byte[12];
+                return f.Read(b, 0, 12) == 12 && Encoding.Unicode.GetString(b, 0, 8) == "BHS1" && b[10] == (byte)'S';
+            }
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+    public void TryAgain() { if (LeftOff()) File.Delete(StartNote); }
 
     // What the loader wrote the last time the game ran. Null if something was changed since, so it no longer counts.
     public List<string> LastLog()

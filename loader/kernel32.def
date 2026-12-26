@@ -24,3 +24,6 @@ EXPORTS
     GetPrivateProfileStringW
     VirtualAlloc
     SetThreadErrorMode
+    ReadFile
+    SetFilePointer
+    DeleteFileW

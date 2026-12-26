@@ -16,13 +16,18 @@ typedef int64_t (*FARPROC)();
 #define FALSE 0
 #define MAX_PATH 260
 #define DLL_PROCESS_ATTACH 1
+#define DLL_PROCESS_DETACH 0
 #define PAGE_EXECUTE_READWRITE 0x40
 #define PAGE_READWRITE 4
 #define PAGE_EXECUTE_READ 0x20
 #define MEM_COMMIT 0x1000
 #define MEM_RESERVE 0x2000
 #define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
+#define GENERIC_READ 0x80000000UL
 #define GENERIC_WRITE 0x40000000UL
+#define FILE_BEGIN 0
+#define CREATE_NEW 1
+#define OPEN_ALWAYS 4
 #define FILE_SHARE_READ 1
 #define CREATE_ALWAYS 2
 #define FILE_ATTRIBUTE_NORMAL 0x80
@@ -50,6 +55,9 @@ __declspec(dllimport) BOOL CloseHandle(HANDLE);
 __declspec(dllimport) DWORD GetLastError();
 __declspec(dllimport) HANDLE CreateFileW(const WCHAR*, DWORD, DWORD, void*, DWORD, DWORD, HANDLE);
 __declspec(dllimport) BOOL WriteFile(HANDLE, const void*, DWORD, DWORD*, void*);
+__declspec(dllimport) BOOL ReadFile(HANDLE, void*, DWORD, DWORD*, void*);
+__declspec(dllimport) DWORD SetFilePointer(HANDLE, long, long*, DWORD);
+__declspec(dllimport) BOOL DeleteFileW(const WCHAR*);
 __declspec(dllimport) DWORD GetFileAttributesW(const WCHAR*);
 __declspec(dllimport) HANDLE FindFirstFileW(const WCHAR*, WIN32_FIND_DATAW*);
 __declspec(dllimport) BOOL FindNextFileW(HANDLE, WIN32_FIND_DATAW*);

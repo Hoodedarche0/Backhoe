@@ -51,6 +51,14 @@ Flip the switch next to a mod to turn it on or off. It counts from the next time
 
 Click **Settings** on a mod to change how it works, such as the number of charges in More Dynamite. Mods without settings do not have the button. Changes count the next time the game starts.
 
+**Presets** saves the mods that are on, with their settings, under a name, so you can switch between a solo set and a crew set. Using a preset never installs or removes a mod.
+
+### If the game crashes while starting
+
+- If a mod crashes the game while it is loading, the loader turns that mod off at the next start. The Mods tab says so, and you can turn it on again
+- If the game crashes twice in a row within 30 seconds of starting, it starts without mods. Open the **Health check** and click **Try the mods again** when you are ready
+- This works even if you start the game from Steam. It cannot see a crash where the game decides to stop by itself, because that looks like closing it
+
 You can also do it by hand. **Open the mods folder** takes you there. It should look like this:
 
 ```

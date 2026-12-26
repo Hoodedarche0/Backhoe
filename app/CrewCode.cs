@@ -18,6 +18,8 @@ public class CrewLine
 {
     public string What, Why, Folder;
     public bool Good, Get;       // Get: it is missing or older here
+    public int Different;        // how many settings are not the same
+    public Dictionary<string, string> Change = new Dictionary<string, string>();   // the ones that can be copied from the friend
 }
 
 public static class CrewCode
@@ -108,7 +110,7 @@ public static class CrewCode
     }
 
     // ---- what is different here
-    public static List<CrewLine> Compare(List<CrewMod> theirs, List<ModInfo> here, Func<string, SortedDictionary<string, string>> settingsHere)
+    public static List<CrewLine> Compare(List<CrewMod> theirs, List<ModInfo> here, Func<string, List<Setting>> settingsHere)
     {
         var lines = new List<CrewLine>();
         foreach (CrewMod t in theirs)
@@ -134,13 +136,20 @@ public static class CrewCode
                 wrong.Add("You have " + (m.Version == "" ? "another version" : m.Version) + (both && a < b ? ", which is older." : both && a > b ? ", which is newer." : "."));
             }
             var mine = settingsHere(m.Folder);
-            var other = t.Settings.Where(s => !mine.ContainsKey(s.Key) || mine[s.Key] != s.Value)
-                                  .Select(s => s.Key + " is " + s.Value + " for them, " + (mine.ContainsKey(s.Key) ? mine[s.Key] : "not set") + " here").ToList();
+            var other = new List<string>();
+            foreach (var s in t.Settings)
+            {
+                Setting my = mine.FirstOrDefault(x => x.Key.Equals(s.Key, StringComparison.OrdinalIgnoreCase));
+                if (my == null) other.Add(s.Key + " is " + s.Value + " for them, not set here");
+                else if (my.Value != s.Value) other.Add(my.Label + " is " + my.Show(s.Value) + " for them, " + my.Show(my.Value) + " here");
+            }
             string settings = other.Count == 0 ? "" : other[0] + (other.Count > 1 ? ", and " + (other.Count - 1) + " more" : "") + ".";
             if (wrong.Count > 0) Add(lines, false, name, string.Join(" ", wrong) + (settings == "" ? "" : " " + settings));
             else Add(lines, true, name, settings == "" ? "The same here." : "Same version. " + settings);
             lines[lines.Count - 1].Folder = t.Folder;
             lines[lines.Count - 1].Get = older;
+            lines[lines.Count - 1].Different = other.Count;
+            lines[lines.Count - 1].Change = ModSettings.Changes(mine, t.Settings);
         }
         foreach (ModInfo m in here.Where(h => h.Works && !theirs.Any(t => t.Folder.Equals(h.Folder, StringComparison.OrdinalIgnoreCase))))
             Add(lines, true, m.Name + (m.Version == "" ? "" : " " + m.Version), "Only you have it on.");

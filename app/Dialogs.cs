@@ -1,4 +1,4 @@
-// The smaller windows: Health check, Share my mods, and a mod's settings.
+// The smaller windows: Health check, Share my mods, Presets, and a mod's settings.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -138,7 +138,7 @@ class CrewWindow : NotesWindow
     readonly string build;
     readonly TextBox theirs;
     readonly Lamp summary = new Lamp();
-    readonly JobButton get;
+    readonly JobButton get, match;
     List<CrewLine> lines = new List<CrewLine>();
     public List<string> Wanted;      // folders of mods to fetch, once this window has closed
 
@@ -150,7 +150,7 @@ class CrewWindow : NotesWindow
         var code = new JobButton("Copy &crew code", Look.Yellow) { Bounds = Ui.R(20, 40, 186, 52) };
         var list = new JobButton("Copy &list", Look.Dark) { Bounds = Ui.R(217, 40, 186, 52) };
         var save = new JobButton("&Save list", Look.Dark) { Bounds = Ui.R(414, 40, 186, 52) };
-        code.Click += delegate { Copy(CrewCode.Make(CrewCodeOf(store)), "Crew code copied. Paste it in your chat."); };
+        code.Click += delegate { Copy(CrewCode.Make(store.Now()), "Crew code copied. Paste it in your chat."); };
         list.Click += delegate { Copy(CrewCode.List(store.List(), build), "List copied. Paste it in your chat."); };
         save.Click += delegate { Save(); };
         Say("The code is for Backhoe to compare. The list has names, versions and links to read.", Ui.R(20, 94, 590, 28));
@@ -160,6 +160,8 @@ class CrewWindow : NotesWindow
         var compare = new JobButton("C&ompare", Look.Dark) { Bounds = Ui.R(462, 166, 138, 52) };
         compare.Click += delegate { Compare(); };
         get = new JobButton("&Get", Look.Yellow) { Bounds = Ui.R(462, 240, 138, 44), Visible = false };
+        match = new JobButton("&Use their settings", Look.Yellow) { Bounds = Ui.R(400, 240, 200, 44), Visible = false };
+        match.Click += delegate { Match(); };
         get.Click += delegate
         {
             Wanted = lines.Where(l => l.Get && ModUpdates.IsKnown(l.Folder)).Select(l => l.Folder).ToList();
@@ -167,7 +169,7 @@ class CrewWindow : NotesWindow
         };
         summary.Bounds = Ui.R(20, 241, 576, 40);
         summary.Show("Comparing changes nothing.", false);
-        Controls.AddRange(new Control[] { code, list, save, theirs, compare, get, summary });
+        Controls.AddRange(new Control[] { code, list, save, theirs, compare, get, match, summary });
         Fill(new Row[0], -1);
     }
 
@@ -187,9 +189,14 @@ class CrewWindow : NotesWindow
         }
     }
 
-    public static IEnumerable<CrewMod> CrewCodeOf(ModStore store)
+    void Match()
     {
-        return store.List().Where(m => m.Works).Select(m => new CrewMod { Folder = m.Folder, Name = m.Name, Version = m.Version, Page = ModUpdates.PageOf(m), Settings = store.Settings(m.Folder) });
+        List<CrewLine> change = lines.Where(l => l.Change.Count > 0).ToList();
+        string ask = "Use your friend's settings?\n\n" + string.Join("\n", change.Select(l => l.What + ": " + ModSettings.Say(store.Settings(l.Folder), l.Change))) + "\n\nThey count the next time the game starts.";
+        if (MessageBox.Show(this, ask, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        try { foreach (CrewLine l in change) ModSettings.Save(System.IO.Path.Combine(store.ModsFolder, l.Folder), l.Change); }
+        catch (Exception e) { MessageBox.Show(this, "The settings could not be saved.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        Compare();
     }
 
     public void Paste(string code) { theirs.Text = code; Compare(); }
@@ -201,10 +208,93 @@ class CrewWindow : NotesWindow
         int bad = lines.Count(l => !l.Good), can = lines.Count(l => l.Get && ModUpdates.IsKnown(l.Folder));
         get.Visible = can > 0;
         get.Text = can > 1 ? "&Get " + can : "&Get it";
-        summary.Width = Ui.S(can > 0 ? 432 : 576);
+        int settings = lines.Sum(l => l.Different);
+        match.Visible = lines.Any(l => l.Change.Count > 0);
+        match.Left = Ui.S(can > 0 ? 252 : 400);
+        summary.Width = Ui.S(can > 0 && match.Visible ? 222 : match.Visible ? 370 : can > 0 ? 432 : 576);
         if (crew == null) summary.Show(theirs.Text.Trim() == "" ? "Paste a friend's code first." : "That is not a whole crew code. Copy it again.", true);
-        else summary.Show(crew.Count == 0 ? "Your friend has no mods on." : bad == 0 ? "You match. Ready to play together." : bad == 1 ? "One mod is different." : bad + " mods are different.", bad > 0);
+        else summary.Show(crew.Count == 0 ? "Your friend has no mods on." : bad == 0 && settings > 0 ? settings == 1 ? "Same mods. One setting differs." : "Same mods. " + settings + " settings differ." : bad == 0 ? "You match. Ready to play together." : bad == 1 ? "One mod is different." : bad + " mods are different.", bad > 0);
         Fill(lines.Select(l => new Row { First = l.What, Second = l.Why, Good = l.Good }), -1);
+    }
+}
+
+// Sets of mods to switch between.
+class PresetWindow : NotesWindow
+{
+    readonly PresetStore presets;
+    readonly TextBox name;
+    readonly Lamp summary = new Lamp();
+    readonly JobButton use, delete;
+    List<Preset> items = new List<Preset>();
+
+    public PresetWindow(PresetStore presets, bool playing) : base("Presets", "Your presets", "No presets yet. Give this set of mods a name above, then save it.", 620, 560, Ui.R(20, 150, 580, 326))
+    {
+        this.presets = presets;
+        Say("Save the mods that are on now, with their settings:", Ui.R(20, 10, 580, 28));
+        name = new TextBox { BorderStyle = BorderStyle.FixedSingle, Bounds = Ui.R(20, 46, 370, 34), MaxLength = 40, BackColor = Ui.Paper, ForeColor = Ui.Ink, Font = Ui.NoteHeading, AccessibleName = "Name for the preset" };
+        var save = new JobButton("&Save", Look.Yellow) { Bounds = Ui.R(402, 40, 198, 46) };
+        save.Click += delegate { Save(); };
+        summary.Bounds = Ui.R(20, 98, 576, 40);
+        summary.Show(playing ? "Dirt Town is running. A preset counts the next time it starts." : "A preset counts the next time the game starts.", playing);
+        use = new JobButton("&Use this preset", Look.Yellow) { Bounds = Ui.R(20, 490, 380, 54) };
+        delete = new JobButton("&Delete", Look.Dark) { Bounds = Ui.R(412, 490, 188, 54) };
+        use.Click += delegate { Use(); };
+        delete.Click += delegate { Delete(); };
+        notes.List.SelectedIndexChanged += delegate { use.Enabled = delete.Enabled = Picked != null; };
+        notes.List.DoubleClick += delegate { Use(); };
+        Controls.AddRange(new Control[] { name, save, summary, use, delete });
+        AcceptButton = save;
+        Refill(null);
+    }
+
+    Preset Picked { get { int i = notes.List.SelectedIndex; return i >= 0 && i < items.Count ? items[i] : null; } }
+
+    void Refill(string pick)
+    {
+        try { items = presets.List(); }
+        catch (Exception e) { items = new List<Preset>(); summary.Show("The presets could not be read: " + e.Message, true); }
+        Fill(items.Select(p => new Row { First = p.Name, Second = Describe(p), Good = true }), Math.Max(0, items.FindIndex(p => p.Name.Equals(pick ?? "", StringComparison.OrdinalIgnoreCase))));
+        use.Enabled = delete.Enabled = Picked != null;
+    }
+
+    string Describe(Preset p)
+    {
+        PresetPlan plan = presets.Plan(p.Mods);
+        return (plan.Nothing && plan.Missing.Count == 0 ? "In use now. " : "") + (p.Mods.Count == 0 ? "No mods" : string.Join(", ", p.Mods.Select(m => m.Name))) +
+               (plan.Missing.Count > 0 ? ". Not installed: " + string.Join(", ", plan.Missing) : "");
+    }
+
+    void Save()
+    {
+        string n = name.Text.Trim(), wrong = PresetStore.Problem(n);
+        if (wrong != null) { summary.Show(wrong, true); name.Focus(); return; }
+        if (presets.Has(n) && MessageBox.Show(this, "Replace the preset \"" + n + "\" with the mods that are on now?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        try { presets.Save(n); }
+        catch (Exception e) { MessageBox.Show(this, "The preset could not be saved.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        name.Text = "";
+        summary.Show("Saved.", false);
+        Refill(n);
+    }
+
+    void Use()
+    {
+        Preset p = Picked;
+        if (p == null) return;
+        PresetPlan plan = presets.Plan(p.Mods);
+        if (plan.Nothing) { summary.Show(plan.Missing.Count > 0 ? "Nothing to change. Some of its mods are not installed." : "That one is in use already.", plan.Missing.Count > 0); return; }
+        if (MessageBox.Show(this, "Use \"" + p.Name + "\"?\n\n" + string.Join("\n", plan.Words), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        try { presets.Use(p.Mods); summary.Show("Done. It counts the next time the game starts.", false); }
+        catch (Exception e) { MessageBox.Show(this, "The preset could not be used, so your mods were put back as they were.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        Refill(p.Name);
+    }
+
+    void Delete()
+    {
+        Preset p = Picked;
+        if (p == null || MessageBox.Show(this, "Delete the preset \"" + p.Name + "\"?\n\nYour mods stay as they are. The preset goes to the Recycle Bin.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        try { presets.Delete(p.Name); summary.Show("Deleted.", false); }
+        catch (Exception e) { MessageBox.Show(this, "The preset could not be deleted.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        Refill(null);
     }
 }
 

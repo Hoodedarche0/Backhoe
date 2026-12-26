@@ -33,5 +33,19 @@ int main() {
     CHECK(!CallPatch(10, 30, m, m + ((int64_t)3 << 30), &c));
     uint8_t stub[14]; WriteStub(stub, m); uint8_t* back; memcpy(&back, stub + 6, 8);
     CHECK(stub[0] == 0xff && stub[1] == 0x25 && !stub[2] && back == m);
+    // What a start record says about the next start
+    StartRecord r = { { 'B', 'H', 'S', '1' }, '0', START_LOADING, u"big-crew" };
+    CHECK(PlanStart(r, sizeof r).turn_off && !PlanStart(r, sizeof r).without && !PlanStart(r, 100).turn_off && !PlanStart(r, 0).turn_off);
+    r.mod[3] = '\\'; CHECK(!PlanStart(r, sizeof r).turn_off);
+    r.mod[3] = '/'; CHECK(!PlanStart(r, sizeof r).turn_off);
+    r.mod[0] = 0; CHECK(!PlanStart(r, sizeof r).turn_off);
+    r.mod[0] = '.'; r.mod[1] = '.'; r.mod[2] = 0; CHECK(!PlanStart(r, sizeof r).turn_off);
+    for (int i = 0; i < 262; ++i) r.mod[i] = 'a';
+    CHECK(!PlanStart(r, sizeof r).turn_off);
+    r.phase = START_WATCHING; CHECK(PlanStart(r, sizeof r).crashes == 1 && !PlanStart(r, sizeof r).without);
+    r.crashes = '1'; CHECK(PlanStart(r, sizeof r).crashes == 2 && PlanStart(r, sizeof r).without);
+    r.crashes = 'x'; CHECK(!PlanStart(r, sizeof r).without);
+    r.crashes = '0'; r.phase = START_WITHOUT; CHECK(PlanStart(r, sizeof r).without);
+    r.mark[0] = 'X'; CHECK(!PlanStart(r, sizeof r).without);
     puts("core tests passed");
 }

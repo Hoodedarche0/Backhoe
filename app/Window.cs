@@ -24,7 +24,7 @@ class MainWindow : Form
     readonly Lamp status = new Lamp(), modStatus = new Lamp();
     readonly Notes backups, installed;
     readonly ListBox list, modList;
-    readonly JobButton backUp, restore, delete, openMods, addMod, crew, health, showMe, play, updateMods, update, updateSwitch;
+    readonly JobButton backUp, restore, delete, openMods, addMod, preset, crew, health, showMe, play, updateMods, update, updateSwitch;
     readonly Label versionLine;
     Release newer;
     readonly Timer watch = new Timer(), roll = new Timer();
@@ -107,8 +107,10 @@ class MainWindow : Form
         // ---- mods
         installed = new Notes("Installed mods", "No mods yet. Click Add a mod, or drop a mod's zip here.", Ui.R(24, 48, 636, 290), 58);
         modList = installed.List;
-        addMod = new JobButton("&Add a mod", Look.Yellow) { Bounds = Ui.R(24, 346, 310, 54) };
-        crew = new JobButton("&Share my mods", Look.Dark) { Bounds = Ui.R(346, 346, 310, 54) };
+        addMod = new JobButton("&Add a mod", Look.Yellow) { Bounds = Ui.R(24, 346, 203, 54) };
+        preset = new JobButton("Pr&esets", Look.Dark) { Bounds = Ui.R(238, 346, 203, 54) };
+        crew = new JobButton("&Share my mods", Look.Dark) { Bounds = Ui.R(452, 346, 204, 54) };
+        preset.Click += delegate { using (var w = new PresetWindow(new PresetStore(mods), gameRunning)) w.ShowDialog(this); ReloadMods(); };
         openMods = new JobButton("&Open the mods folder", Look.Quiet) { Bounds = Ui.R(24, 408, 200, 32) };
         health = new JobButton("&Health check", Look.Quiet) { Bounds = Ui.R(476, 408, 180, 32), TextAlign = ContentAlignment.MiddleRight };
         showMe = new JobButton("Show me", Look.Yellow) { Bounds = Ui.R(526, 0, 130, 42), Visible = false };
@@ -124,6 +126,7 @@ class MainWindow : Form
             var get = new List<ModUpdate>();
             if (!await Work("Asking GitHub...", delegate { foreach (string f in wanted) { ModUpdate u = ModUpdates.Find(f); if (u != null) get.Add(u); } })) return;
             await UpdateMods(get, "Get");
+            ReloadMods();
         };
         health.Click += delegate { ShowHealth(); };
         showMe.Click += delegate { ShowHealth(); };
@@ -150,7 +153,7 @@ class MainWindow : Form
             e.Handled = e.SuppressKeyPress = true;
             Flip(modList.SelectedIndex);
         };
-        modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, crew, openMods, updateMods, health });
+        modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, preset, crew, openMods, updateMods, health });
 
         savesPage.Bounds = modsPage.Bounds = Ui.R(0, 188, W, 446);
         // ---- updates
@@ -513,9 +516,11 @@ class MainWindow : Form
             return new SettingsWindow(new ModInfo { Name = "Sample mod", Version = "" }, "", sample, false);
         }
         if (how == "health") return new HealthWindow(() => CheckHealth(mods.List()));
+        if (how == "presets") return new PresetWindow(new PresetStore(mods), false);
         if (how != "crew") return null;
         var w = new CrewWindow(mods, gameBuild);
-        var friend = CrewWindow.CrewCodeOf(mods).ToList();
+        List<CrewMod> friend = mods.Now();
+        foreach (CrewMod m in friend) if (m.Settings.ContainsKey("limit")) m.Settings["limit"] = "5";
         friend.Add(new CrewMod { Folder = "big-crew", Name = "Big Crew", Version = "0.1.2", Page = "https://github.com/Hoodedarche0/big-crew" });
         w.Paste(CrewCode.Make(friend));
         return w;
@@ -527,7 +532,7 @@ class MainWindow : Form
         ModInfo m = modItems[e.Index];
         bool broken = !m.CanSwitch && !m.Works;
         ModUpdate ready = newerMods.FirstOrDefault(u => u.Folder == m.Folder);
-        DrawNote(e, Ui.S(48), m.HasSettings ? Ui.S(188) : m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (ready == null ? "" : ". " + ready.Release.Version + " is ready"), broken ? Ui.Rust : Ui.FadedInk);
+        DrawNote(e, Ui.S(48), m.HasSettings ? Ui.S(188) : m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (ready != null ? ". " + ready.Release.Version + " is ready" : m.Crashed ? ". Turned off after a crash" : ""), broken ? Ui.Rust : Ui.FadedInk);
         Ui.Wheel(e.Graphics, e.Bounds.X + Ui.S(28), e.Bounds.Y + e.Bounds.Height / 2f, Ui.S(17), 0, m.Works);
         if (!m.CanSwitch) return;
 
@@ -572,7 +577,7 @@ class MainWindow : Form
         loaderWarn = problem != null;
         HealthItem first = problem != null ? null : CheckHealth(found).FirstOrDefault(i => !i.Good);
         if (first != null) { loaderNote = first.Text; loaderWarn = true; }
-        openMods.Enabled = crew.Enabled = mods.GameFound;
+        openMods.Enabled = preset.Enabled = crew.Enabled = mods.GameFound;
         int keep = modList.SelectedIndex, top = modList.TopIndex;
         modItems = found;
         // One that was updated or removed by hand since is no longer news.

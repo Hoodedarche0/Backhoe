@@ -200,7 +200,8 @@ public static class ModZip
             using (var f = new FileStream(file, FileMode.CreateNew, FileAccess.Write)) Copy(s, f, e.Length);
         }
         foreach (string keep in new[] { "config.ini", "disabled" })
-            if (File.Exists(Path.Combine(current, keep))) File.Copy(Path.Combine(current, keep), Path.Combine(to, keep), true);
+            // Turned off by the loader after a crash: the new copy may be the one that fixes it.
+            if (File.Exists(Path.Combine(current, keep)) && !(keep == "disabled" && File.ReadLines(Path.Combine(current, keep)).Take(1).Any(l => l.StartsWith("crashed:")))) File.Copy(Path.Combine(current, keep), Path.Combine(to, keep), true);
     }
 
     public static void Remove(string dir)

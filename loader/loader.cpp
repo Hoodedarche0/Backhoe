@@ -22,7 +22,7 @@ static const char* const kReal[17] = {
 
 // The installer looks for this text to tell this loader from another one.
 extern "C" __declspec(dllexport) const char ModLoaderVersion[];
-extern "C" const char ModLoaderVersion[] = "Backhoe Mod Loader 0.13.0";
+extern "C" const char ModLoaderVersion[] = "Backhoe Mod Loader 0.14.0";
 
 // ---- small helpers (the loader uses no C runtime) ---------------------------
 static WCHAR g_mods[MAX_PATH + 8];          // "<game>\mods\"
@@ -155,6 +155,69 @@ static int ApiConfigInt(const char* mod, const char* key, int fallback, int low,
 
 static ModLoaderApi g_api = { MOD_LOADER_ABI, g_build, 0, ApiLog, ApiPatch, ApiConfigInt, ApiHookCall };
 
+// ---- safe start ---------------------------------------------------------------
+static WCHAR g_start_path[MAX_PATH * 2];
+static volatile HANDLE g_start = INVALID_HANDLE_VALUE;     // held open, so that a second copy of the game leaves it alone
+static StartRecord g_record;
+static uint32_t g_loaded;                                   // mods whose code ran
+
+static void WriteRecord(uint16_t phase, const WCHAR* mod, uint32_t crashes) {
+    if (g_start == INVALID_HANDLE_VALUE) return;
+    for (int i = 0; i < 4; ++i) g_record.mark[i] = (char16_t)"BHS1"[i];
+    g_record.crashes = (char16_t)('0' + (crashes > 9 ? 9 : crashes));
+    g_record.phase = phase;
+    uint32_t i = 0;
+    for (; i < 261 && mod[i]; ++i) g_record.mod[i] = (char16_t)mod[i];
+    for (; i < 262; ++i) g_record.mod[i] = 0;
+    DWORD done;
+    SetFilePointer(g_start, 0, 0, FILE_BEGIN);
+    WriteFile(g_start, &g_record, sizeof(g_record), &done, 0);
+}
+
+static void EndRecord() {
+    const HANDLE h = g_start;
+    if (h == INVALID_HANDLE_VALUE) return;
+    g_start = INVALID_HANDLE_VALUE;
+    CloseHandle(h);
+    DeleteFileW(g_start_path);
+}
+
+// Reads what the last start left, and acts on it. True if mods may run.
+static bool BeginRecord(uint32_t* crashes) {
+    *crashes = 0;
+    if (!Join(g_start_path, MAX_PATH * 2, g_mods, L"mod-loader.starting")) return true;
+    const HANDLE h = CreateFileW(g_start_path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) return true;            // another copy is starting, or the folder cannot be written
+    g_start = h;
+    DWORD size = 0;
+    if (!ReadFile(h, &g_record, sizeof(g_record), &size, 0)) size = 0;
+    const StartPlan plan = PlanStart(g_record, size);
+    if (plan.without) {
+        WriteRecord(START_WITHOUT, L"", 0);
+        g_start = INVALID_HANDLE_VALUE;                    // stays until someone asks to try again
+        CloseHandle(h);
+        Line("The game crashed twice in a row while starting with mods, so they are left off.");
+        Line("To try them again, open Backhoe and run the health check.");
+        return false;
+    }
+    if (plan.turn_off) {
+        WCHAR name[262], path[MAX_PATH * 2];
+        for (int i = 0; i < 262; ++i) name[i] = (WCHAR)g_record.mod[i];
+        if (Join(path, MAX_PATH * 2, g_mods, name, L"\\disabled")) {
+            const HANDLE off = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0);
+            if (off != INVALID_HANDLE_VALUE) {
+                static const char why[] = "crashed: the game crashed while this mod was starting, so Backhoe turned it off.\r\n";
+                DWORD done;
+                WriteFile(off, why, sizeof(why) - 1, &done, 0);
+                CloseHandle(off);
+                Text t; Line((t << name << " was turned off: the game crashed while it was starting.").s);
+            }
+        }
+    }
+    *crashes = plan.crashes;
+    return true;
+}
+
 // ---- startup ----------------------------------------------------------------
 static bool ReadImage() {
     g_game = (uint8_t*)GetModuleHandleW(0);
@@ -172,7 +235,7 @@ static bool ReadImage() {
     return g_code_end != 0;
 }
 
-static void LoadMod(const WCHAR* name) {
+static void LoadMod(const WCHAR* name, uint32_t crashes) {
     WCHAR path[MAX_PATH * 2];
     if (!Join(path, MAX_PATH * 2, g_mods, name, L"\\", name) || !Join(path, MAX_PATH * 2, path, L".dll")) return;
     if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;   // not a mod for this loader
@@ -186,6 +249,7 @@ static void LoadMod(const WCHAR* name) {
         Line((t << "turned off (disabled file)").s);
         return;
     }
+    WriteRecord(START_LOADING, name, crashes);
     // A mod may bring its own DLLs or use Windows ones. The current folder and PATH are never searched.
     // Without this, Windows stops the game with a message box if the file is damaged.
     DWORD mode = 0;
@@ -199,6 +263,7 @@ static void LoadMod(const WCHAR* name) {
         Line(t.s);
         return;
     }
+    ++g_loaded;
     typedef int (*InitFn)(const ModLoaderApi*);
     InitFn init = (InitFn)(void*)GetProcAddress(h, "ModLoaderInit");
     if (!init) { Line((t << "is not a mod for this loader (no ModLoaderInit)").s); return; }
@@ -213,20 +278,29 @@ static DWORD WINAPI Start(LPVOID) {
     if (!ReadImage()) { Line("The game's code section was not found. No mods loaded."); return 0; }
     Text t; Line((t << "Game build: " << (g_build[0] ? g_build : "not recognised")).s);
 
+    uint32_t crashes;
+    if (!BeginRecord(&crashes)) return 0;
     if (!Join(path, MAX_PATH * 2, g_mods, L"*")) return 0;
     WIN32_FIND_DATAW f;
     HANDLE find = FindFirstFileW(path, &f);
-    if (find == INVALID_HANDLE_VALUE) return 0;
+    if (find == INVALID_HANDLE_VALUE) { EndRecord(); return 0; }
     do {
         if ((f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && f.cFileName[0] != L'.' && f.cFileName[0] != L'_')
-            LoadMod(f.cFileName);
+            LoadMod(f.cFileName, crashes);
     } while (FindNextFileW(find, &f));
     FindClose(find);
     Line("Done.");
+    if (g_loaded) {
+        WriteRecord(START_WATCHING, L"", crashes);
+        Sleep(30000);                                      // long enough to reach the menu
+    }
+    EndRecord();
     return 0;
 }
 
 extern "C" BOOL WINAPI DllMain(HINSTANCE self, DWORD why, LPVOID) {
+    // Windows calls this when the game closes, but not when it crashes.
+    if (why == DLL_PROCESS_DETACH) { EndRecord(); return TRUE; }
     if (why != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls((HMODULE)self);
 
