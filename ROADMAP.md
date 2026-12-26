@@ -19,7 +19,7 @@
 - [ ] See how Steam Cloud reacts to a restored save
 - [x] The repositories stay on the current account. The public name is StressfulGengar
 - [ ] **Code signing. Shelved for later** (decided December 25 2026). Versions go out unsigned until then
-  - Sign `ModLoaderSetup.exe`, the uninstaller, `ModLoader.exe` and `version.dll`, all in the GitHub build
+  - Sign `BackhoeSetup.exe`, the uninstaller, `Backhoe.exe` and `version.dll`, all in the GitHub build
   - SignPath Foundation, free: the only route found that does not show the owner's name. Windows shows "SignPath Foundation". They decide case by case, so ask first whether a mod loader is acceptable, given their rule against tools that get around security
   - Azure Artifact Signing, about 10 USD a month: open to individuals in Canada, but shows the verified legal name. No custom name
   - Certum Open Source, about 49 EUR a year: also shows the legal name, and is hard to use from a GitHub build

@@ -171,8 +171,26 @@ public static class Updater
 
     enum Signature { None, Good, Bad }
 
+    // A signed program says in its header where the signature is.
+    static bool HasSignature(string path)
+    {
+        using (var r = new BinaryReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)))
+        {
+            r.BaseStream.Position = 0x3c;
+            uint pe = r.ReadUInt32();
+            r.BaseStream.Position = pe;
+            if (r.ReadUInt32() != 0x4550) throw new InvalidDataException("The file is not a program.");
+            r.BaseStream.Position = pe + 24;
+            int directories = r.ReadUInt16() == 0x20b ? 112 : 96;
+            r.BaseStream.Position = pe + 24 + directories + 4 * 8;
+            return r.ReadUInt32() != 0 || r.ReadUInt32() != 0;
+        }
+    }
+
     static Signature CheckSignature(string path)
     {
+        // Windows can answer "not signed" for a file whose signature is broken, so look for one here first.
+        if (!HasSignature(path)) return Signature.None;
         var action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
         var file = new FileInfoW { Size = Marshal.SizeOf(typeof(FileInfoW)), Path = path };
         IntPtr p = Marshal.AllocHGlobal(file.Size);
@@ -181,9 +199,7 @@ public static class Updater
             Marshal.StructureToPtr(file, p, false);
             // No windows, check the file, keep no state, trust only what is right for running programs.
             var data = new TrustData { Size = Marshal.SizeOf(typeof(TrustData)), Ui = 2, Revocation = 0, Choice = 1, File = p, Action = 0, Flags = 0x100 };
-            const int notSigned = unchecked((int)0x800B0100);
-            int result = WinVerifyTrust(new IntPtr(-1), ref action, ref data);
-            return result == 0 ? Signature.Good : result == notSigned ? Signature.None : Signature.Bad;
+            return WinVerifyTrust(new IntPtr(-1), ref action, ref data) == 0 ? Signature.Good : Signature.Bad;
         }
         finally { Marshal.DestroyStructure(p, typeof(FileInfoW)); Marshal.FreeHGlobal(p); }
     }
