@@ -214,9 +214,9 @@ class SettingsWindow : DirtWindow
     readonly string folder;
     readonly List<Setting> settings;
     readonly Dictionary<Setting, Control> boxes = new Dictionary<Setting, Control>();
-    const int RowHeight = 84, Shown = 5;
+    const int RowHeight = 84, MostRows = 5;
 
-    static int SheetHeight(int count) { return 24 + RowHeight * Math.Min(count, Shown); }
+    static int SheetHeight(int count) { return 24 + RowHeight * Math.Min(count, MostRows); }
 
     public SettingsWindow(ModInfo mod, string folder, List<Setting> settings, bool playing) : base(mod.Name + " settings", 620, 68 + SheetHeight(settings.Count) + 116)
     {
@@ -228,7 +228,7 @@ class SettingsWindow : DirtWindow
 
         int sheet = SheetHeight(settings.Count);
         var paper = new Panel { Bounds = Ui.R(20, 68, 580, sheet), BackColor = Ui.Paper, AutoScroll = true };
-        int width = 580 - (settings.Count > Shown ? 20 : 0);
+        int width = 580 - (settings.Count > MostRows ? 20 : 0);
         for (int i = 0; i < settings.Count; i++)
         {
             Setting s = settings[i];

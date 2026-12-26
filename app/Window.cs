@@ -140,8 +140,8 @@ class MainWindow : Form
         modList.DrawItem += DrawMod;
         modList.MouseMove += delegate(object o, MouseEventArgs e) { modList.Cursor = SwitchUnder(e.Location) >= 0 || SettingsUnder(e.Location) >= 0 ? Cursors.Hand : Cursors.Default; };
         modList.MouseUp += delegate(object o, MouseEventArgs e) { if (e.Button != MouseButtons.Left) return;
-            int i = SwitchUnder(e.Location), s = SettingsUnder(e.Location);
-            if (i >= 0) Flip(i); else if (s >= 0) ChangeSettings(s);
+            int i = SwitchUnder(e.Location), row = SettingsUnder(e.Location);
+            if (i >= 0) Flip(i); else if (row >= 0) ChangeSettings(row);
         };
         modList.KeyDown += delegate(object o, KeyEventArgs e)
         {
