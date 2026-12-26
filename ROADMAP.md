@@ -64,12 +64,22 @@
 ## Later
 
 - [ ] The same update check for mods, which each need a place in `mod.ini` to say where they come from
+- [ ] Ideas from looking at the other Dirt Town mod loader (keemm4, Nexus 87). Ideas only: our own code, in this order
+  - [ ] Safe start: if the game crashed while starting with mods, turn off the mod that was loading, and say which in the app
+  - [ ] Add a mod from its zip: a button, or drop the zip on the window. No unzipping by hand
+  - [ ] Say in the Mods tab when a mod is for another game build, before starting the game
+  - [ ] A short note in the game that Backhoe is running and how many mods are on. Needs drawing on screen, like the old drill panel
+  - [ ] Change a mod's settings in the app instead of in Notepad
+  - [ ] A crash line in the log, with the mod it happened in if that is known
+  - Not planned: loading machines and maps, which the game does itself through the Workshop, and a spawner, which changes the game's money and delivery rules
 - [ ] Use the name Backhoe in the mods' own messages and READMEs, with their next versions
 - [ ] Update the mods for new game builds
 
 ## Mod ideas
 
 Each mod gets its own repository, like Big Crew.
+
+- [x] **Big Crew 0.1.2:** public since December 25 2026
 
 - [ ] **Drill Depth 0.1.0:** shows "drilling 0.84 m" while drilling, as the game did before December 10. Built, and right against the game file
   - [ ] See it in the running game: does it show, and where
