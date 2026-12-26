@@ -44,5 +44,5 @@ Each mod gets its own repository, like Big Crew.
 
 - [ ] **Drill Depth 0.1.0:** shows "drilling 0.84 m" while drilling, as the game did before December 10. Built, and right against the game file
   - [ ] See it in the running game: does it show, and where
-  - [ ] Put it in its own private repository
+  - [x] Put it in its own private repository
   - [ ] Alternate, for later: bring back the look of the old black DRILL panel at the bottom left. The loader has to learn to draw on screen first, which other mods could use too
