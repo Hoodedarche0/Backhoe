@@ -174,11 +174,25 @@ public static class ModSettings
             lines.InsertRange(last + 1, add);
         }
         // Whole or not at all, even if the power goes.
+        Put(file, bytes.GetBytes(string.Join("\n", lines)));
+    }
+
+    // Also used for presets.
+    public static void Put(string file, byte[] what)
+    {
         string fresh = file + ".new";
-        File.WriteAllBytes(fresh, bytes.GetBytes(string.Join("\n", lines)));
-        if (!File.Exists(file)) { File.Move(fresh, file); return; }
-        File.SetAttributes(file, File.GetAttributes(file) & ~FileAttributes.ReadOnly);
-        File.Replace(fresh, file, null);
+        try
+        {
+            File.WriteAllBytes(fresh, what);
+            if (!File.Exists(file)) { File.Move(fresh, file); return; }
+            File.SetAttributes(file, File.GetAttributes(file) & ~FileAttributes.ReadOnly);
+            File.Replace(fresh, file, null);
+        }
+        catch (Exception)
+        {
+            try { File.Delete(fresh); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            throw;
+        }
     }
 
     static bool IsSettings(string line) { return line.Equals("[settings]", StringComparison.OrdinalIgnoreCase); }

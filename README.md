@@ -78,9 +78,9 @@ Dirt Town\
 Some mods, such as Big Crew, need everyone in the session to have them. Click **Share my mods**:
 
 - **Copy list** or **Save list** makes a list to read, with the name, version and download page of each mod you have on.
-- **Copy crew code** makes a short code. Friends paste it into the same window and click **Compare** to see which mods are missing, turned off, or different from yours. **Get** then adds missing or older copies of Big Crew, Drill Depth and More Dynamite. Other mods they add themselves.
+- **Copy crew code** makes a short code. Friends paste it into the same window and click **Compare** to see which mods are missing, turned off, or different from yours. **Get** then adds missing or older copies of Big Crew, Drill Depth and More Dynamite. Other mods they add themselves. **Use their settings** copies your settings for the mods you both have, after asking.
 
-Neither holds anything about you or your PC. Comparing a code never downloads or changes anything.
+Neither holds anything about you or your PC. Comparing a code never downloads or changes anything by itself.
 
 ## Health check
 

@@ -75,9 +75,7 @@ public class PresetStore
         string file = FileOf(name);
         if (!File.Exists(file) && List().Count >= MaxPresets) throw new IOException("There are " + MaxPresets + " presets already. Delete one first.");
         Directory.CreateDirectory(folder);
-        string fresh = file + ".new";
-        File.WriteAllText(fresh, CrewCode.Make(mods.Now()));
-        if (File.Exists(file)) File.Replace(fresh, file, null); else File.Move(fresh, file);
+        ModSettings.Put(file, System.Text.Encoding.ASCII.GetBytes(CrewCode.Make(mods.Now())));
     }
 
     public void Delete(string name)
@@ -115,18 +113,15 @@ public class PresetStore
         try { Do(p); }
         catch (Exception)
         {
-            try
-            {
-                foreach (var o in old) ModSettings.Save(Path.Combine(mods.ModsFolder, o.Key), o.Value);
-                foreach (ModInfo m in p.On) mods.Switch(m, false);
-                foreach (ModInfo m in p.Off) mods.Switch(m, true);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            foreach (var o in old) { var one = o; Try(delegate { ModSettings.Save(Path.Combine(mods.ModsFolder, one.Key), one.Value); }); }
+            foreach (ModInfo m in p.On) { ModInfo one = m; Try(delegate { mods.Switch(one, false); }); }
+            foreach (ModInfo m in p.Off) { ModInfo one = m; Try(delegate { mods.Switch(one, true); }); }
             throw;
         }
         return p;
     }
+
+    static void Try(Action a) { try { a(); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
 
     void Do(PresetPlan p)
     {
