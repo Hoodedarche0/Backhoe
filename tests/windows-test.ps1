@@ -310,8 +310,8 @@ Check 'the range is kept' ((Settings 'limit 9') -like 'failed*2 to 8*' -and (Set
 Settings 'loud 1' | Out-Null
 Check 'a setting that was not in the file is added to the right part' ((Text) -ceq "; Caf$odd. How many`r`n[other]`r`nlimit = 1`r`n[settings]`r`n; The limit`r`n  limit=  5`r`nname = crew one`r`nloud = 1`r`n`r`n[more]`r`nx = 2`r`n")
 Remove-Item $config
-Settings 'limit 4' | Out-Null
-Check 'a missing file is made' ((Text) -ceq "[settings]`r`nlimit = 4`r`n" -and (Play) -eq 4)
+Settings 'limit 7' | Out-Null
+Check 'a missing file is made' ((Text) -ceq "[settings]`r`nlimit = 7`r`n" -and (Play) -eq 7)
 Bytes "[settings]`nlimit = 3"
 Settings 'loud 1' | Out-Null
 Check 'a file with other line ends stays that way' ((Text) -ceq "[settings]`nlimit = 3`nloud = 1`n" -and (Play) -eq 3)
