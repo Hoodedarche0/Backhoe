@@ -31,6 +31,10 @@
 
 ## Later
 
+- [ ] **On and off button for each mod** in the Mods tab
+  - Adds or removes the `disabled` file the loader already looks for, so the loader itself does not change
+  - Say that it takes effect the next time the game starts, and show that clearly if the game is running
+  - Only for mods that can load. A broken one keeps its explanation instead
 - [ ] Refine the app window
 - [ ] Update the mods for new game builds
 
