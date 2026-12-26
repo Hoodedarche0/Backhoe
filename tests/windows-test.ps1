@@ -46,6 +46,9 @@ Set-Content "$data\1234\saves\empty.save" '' -NoNewline
 Set-Content "$data\1234\owned.toml" 'dozer = 1'
 Set-Content "$data\1234\photos\big.png" 'photo'
 Set-Content "$data\1234\workshop-mods\mod.bin" 'mod'
+New-Item "$data\1234\dumps", "$data\1234\log" -ItemType Directory | Out-Null
+Set-Content "$data\1234\dumps\mark.zip" 'dump'
+Set-Content "$data\1234\log\log.txt" 'log'
 
 $locked = [IO.File]::Open("$data\1234\owned.toml", 'Open', 'ReadWrite', 'None')
 Check 'setup stops if a save cannot be backed up' ((Run $setup $quiet) -ne 0)
@@ -62,6 +65,7 @@ foreach ($f in 'saves\site one\deep\world.save', 'saves\empty.save', 'owned.toml
     Check "backup of $f is identical" ((Get-FileHash "$data\1234\$f").Hash -eq (Get-FileHash "$($copy[0].FullName)\1234\$f").Hash)
 }
 Check 'photos and downloaded mods are left out' (-not (Test-Path "$($copy[0].FullName)\1234\photos") -and -not (Test-Path "$($copy[0].FullName)\1234\workshop-mods"))
+Check 'so are debug dumps and logs' (-not (Test-Path "$($copy[0].FullName)\1234\dumps") -and -not (Test-Path "$($copy[0].FullName)\1234\log"))
 $entry = Get-ItemProperty $uninstallKey
 Check 'it is in the Windows apps list' ($entry.DisplayName -eq 'Mod Loader for Dirt Town')
 Write-Host "    version $($entry.DisplayVersion), publisher $($entry.Publisher)"
@@ -109,6 +113,7 @@ Check 'its restore works' ((Run $app "--restore $($mine[0])") -eq 0)
 Check 'the old saves are back' ((Get-Content "$live\owned.toml") -eq 'dozer = 1' -and (Get-Item "$live\saves\site one\deep\world.save").Length -gt 200000 -and (Test-Path "$live\saves\empty.save"))
 Check 'newer saves are gone from the game' (-not (Test-Path "$live\saves\newer.save"))
 Check 'photos and downloaded mods are still there' ((Get-Content "$live\photos\big.png") -eq 'photo' -and (Test-Path "$live\workshop-mods\mod.bin"))
+Check 'and so are dumps and logs' ((Test-Path "$live\dumps\mark.zip") -and (Test-Path "$live\log\log.txt"))
 Check 'an account the backup does not have is kept' ((Get-Content "$data\5678\owned.toml") -eq 'another account')
 Check 'nothing is left over' ((NoLeftovers))
 
@@ -176,7 +181,77 @@ Check 'a read-only mark can be removed too' ((Run $app '--mod-on turned-off') -e
 Check 'a broken mod or another folder cannot be switched' ((Run $app '--mod-off nested') -eq 1 -and (Run $app '--mod-off ..') -eq 1 -and -not (Test-Path "$game\disabled") -and -not (Test-Path "$game\mods\nested\disabled"))
 Set-Content "$game\mods\turned-off\disabled" ''
 
-foreach ($tab in 'saves', 'mods', 'busy', 'mods 1.5') {
+# ---- Updates
+$json = Join-Path $env:TEMP 'release.json'
+$answer = Join-Path $env:TEMP 'answer.txt'
+$page = 'https://github.com/Hoodedarche0/mod-loader/releases/download'
+$hash = 'a' * 64
+function Release($tag, $url, $digest, $name = 'ModLoaderSetup.exe', $extra = '') {
+    Set-Content $json "{`"tag_name`":`"$tag`",`"draft`":false$extra,`"assets`":[{`"name`":`"notes.txt`"},{`"name`":`"$name`",`"browser_download_url`":`"$url`",`"digest`":`"$digest`"}]}"
+    Run $app "--read-release `"$json`" `"$answer`"" | Out-Null
+    return Get-Content $answer -Raw
+}
+$own = $appInfo.ProductVersion.Trim() -replace '^(\d+\.\d+\.\d+).*', '$1'
+Check 'a newer release is offered' ((Release 'v9.8.7' "$page/v9.8.7/ModLoaderSetup.exe" "sha256:$hash") -eq "9.8.7|$page/v9.8.7/ModLoaderSetup.exe|$hash")
+Check 'the same version is not' ((Release "v$own" "$page/v$own/ModLoaderSetup.exe" "sha256:$hash") -eq 'newest')
+Check 'nor an older one' ((Release 'v0.1.0' "$page/v0.1.0/ModLoaderSetup.exe" "sha256:$hash") -eq 'newest')
+Check 'nor a test release' ((Release 'v9.8.7' "$page/v9.8.7/ModLoaderSetup.exe" "sha256:$hash" 'ModLoaderSetup.exe' ',"prerelease":true') -eq 'newest')
+Check 'a download from elsewhere is refused' ((Release 'v9.8.7' 'https://example.com/ModLoaderSetup.exe' "sha256:$hash") -like 'failed*')
+Check 'so is one from another project' ((Release 'v9.8.7' 'https://github.com/other/mod-loader/releases/download/v9.8.7/ModLoaderSetup.exe' "sha256:$hash") -like 'failed*')
+Check 'so is one with no checksum' ((Release 'v9.8.7' "$page/v9.8.7/ModLoaderSetup.exe" '') -like 'failed*')
+Check 'so is a release with no installer' ((Release 'v9.8.7' "$page/v9.8.7/other.exe" "sha256:$hash" 'other.exe') -like 'failed*')
+Check 'so is a strange version' ((Release '../v9.8.7' "$page/v9.8.7/ModLoaderSetup.exe" "sha256:$hash") -like 'failed*')
+Check 'asking GitHub never breaks the app' ((Run $app "--check-for-update `"$answer`"") -eq 0)
+Write-Host "ok: GitHub says: $(Get-Content $answer -Raw)"
+
+$sample = Join-Path $env:TEMP 'ModLoaderSetup-sample.exe'
+function Verify($version = $own) { return Run $app "--verify-setup `"$sample`" $((Get-FileHash $sample).Hash.ToLower()) $version" }
+Copy-Item $setup $sample -Force
+Check 'an unsigned installer is refused' ((Verify) -eq 1)
+if ($env:GITHUB_ACTIONS) {
+    # Pretend certificates, trusted only on this throwaway build machine.
+    function Sign($name) {
+        $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=$name" -CertStoreLocation Cert:\CurrentUser\My
+        $public = Join-Path $env:TEMP 'pretend.cer'
+        Export-Certificate $cert -FilePath $public | Out-Null
+        Copy-Item $setup $sample -Force
+        Set-AuthenticodeSignature $sample $cert -HashAlgorithm SHA256 | Out-Null
+        return $public
+    }
+    $public = Sign 'SignPath Foundation'
+    Check 'the right name on a certificate Windows does not trust is refused' ((Verify) -eq 1)
+    $root1 = Import-Certificate $public -CertStoreLocation Cert:\LocalMachine\Root
+    Check 'a signed installer is accepted' ((Verify) -eq 0)
+    Check 'but not as another version' ((Verify '9.8.7') -eq 1)
+    Check 'nor with the wrong checksum' ((Run $app "--verify-setup `"$sample`" $hash $own") -eq 1)
+    $bytes = [IO.File]::ReadAllBytes($sample); $bytes[5000] = $bytes[5000] -bxor 1; [IO.File]::WriteAllBytes($sample, $bytes)
+    Check 'nor after one byte was changed' ((Verify) -eq 1)
+    $root2 = Import-Certificate (Sign 'Someone Else') -CertStoreLocation Cert:\LocalMachine\Root
+    Check 'a valid signature by someone else is refused' ((Verify) -eq 1)
+    Copy-Item (Join-Path $root 'dist\ModLoader.exe') $sample -Force
+    $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=SignPath Foundation' | Select-Object -First 1
+    Copy-Item "$env:WINDIR\System32\where.exe" $sample -Force
+    Set-AuthenticodeSignature $sample $cert -HashAlgorithm SHA256 | Out-Null
+    Check 'so is another program with the right signature' ((Verify) -eq 1)
+    $root1, $root2 | ForEach-Object { Remove-Item "Cert:\LocalMachine\Root\$($_.Thumbprint)" }
+}
+
+# The update itself: the app is open when setup starts, closes, and is opened again.
+Remove-Item "$game\version.dll"
+$open = Start-Process $app -PassThru
+Start-Sleep 3
+$update = Start-Process $setup '/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1' -PassThru
+Start-Sleep 4
+Check 'an update waits for the app to close' (-not $update.HasExited -and -not (Test-Path "$game\version.dll"))
+Stop-Process -Id $open.Id
+Check 'then installs' ($update.WaitForExit(60000) -and $update.ExitCode -eq 0 -and (Test-Path "$game\version.dll"))
+Start-Sleep 3
+$again = @(Get-Process ModLoader -ErrorAction SilentlyContinue)
+Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.Id)
+$again | Stop-Process
+Start-Sleep 1
+
+foreach ($tab in 'saves', 'mods', 'busy', 'update', 'mods 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"

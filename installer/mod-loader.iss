@@ -1,6 +1,6 @@
 ; Installer for Mod Loader. Build with Inno Setup 6.3 or newer:  ISCC installer\mod-loader.iss
 #define AppName "Mod Loader for Dirt Town"
-#define AppVersion "0.8.0"
+#define AppVersion "0.9.0"
 
 [Setup]
 AppId={{6C1C6E0B-6D0F-4C7E-9B0E-5C0A7B5D2F41}
@@ -70,6 +70,8 @@ Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 
 [Run]
 Filename: "{app}\mods"; Description: "Open the mods folder"; Flags: postinstall shellexec skipifsilent unchecked nowait
+; After an update that was started from the app, open it again.
+Filename: "{localappdata}\Programs\{#AppName}\ModLoader.exe"; Flags: nowait; Check: IsUpdate
 
 [UninstallDelete]
 Type: files; Name: "{app}\mods\mod-loader.log"
@@ -148,6 +150,22 @@ begin
   Result := IsRunning('ModLoader.exe') or IsRunning('DirtTownSaveManager.exe');
 end;
 
+// Started by the app itself, which closes as this begins.
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+procedure WaitForAppToClose;
+var
+  I: Integer;
+begin
+  for I := 1 to 60 do begin
+    if not AppIsOpen then exit;
+    Sleep(250);
+  end;
+end;
+
 function IsOurs(Path: String): Boolean;
 var
   Text: AnsiString;
@@ -179,11 +197,11 @@ begin
   end;
 end;
 
-// Big folders inside an account that hold no saves.
+// Folders inside an account that hold no saves.
 function IsSkipped(Name: String): Boolean;
 begin
   Name := Lowercase(Name);
-  Result := (Name = 'movies') or (Name = 'photos') or (Name = 'remote-mods') or (Name = 'workshop-mods');
+  Result := (Name = 'dumps') or (Name = 'log') or (Name = 'movies') or (Name = 'photos') or (Name = 'remote-mods') or (Name = 'workshop-mods');
 end;
 
 // Level 0 is the folder of accounts, level 1 is one account. False on the first file that cannot be copied.
@@ -252,6 +270,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  if IsUpdate then WaitForAppToClose;
   if not HasGame(ExpandConstant('{app}')) then
     Result := 'dirttown.exe was not found in the chosen folder.'
   else if IsRunning('dirttown.exe') then

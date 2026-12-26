@@ -30,10 +30,20 @@
     - [x] A code signing policy and privacy statement in the README
     - [x] Product name and version inside `version.dll`. The app has them already
     - [ ] Two-factor sign-in on GitHub and SignPath
+    - [ ] Signs that the project is known and trusted: their form requires links to downloads, discussions or articles
+    - [ ] A name that a web search finds. "Mod Loader for Dirt Town" is close to those of other loaders
+    - [ ] The owner fills in https://signpath.org/apply. It asks for a first and last name, an email, and agreement to their code of conduct
 - [ ] **Keep Microsoft Defender happy.** There is no Defender certificate to buy. What helps:
   - Code signing, above
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
+
+## Done in 0.9.0, waiting for signing before it goes out
+
+- [x] The app looks for a newer version when it opens, and installs it only if the person says yes. Can be turned off
+  - It accepts signed releases only, so it does nothing useful until signing works and the repository is public
+  - It ignores releases marked as pre-release. Drop `--prerelease` from the build once releases are signed
+- [x] Debug dumps and logs are left out of save backups
 
 ## Done in 0.8.0
 
@@ -53,15 +63,7 @@
 
 ## Later
 
-- [ ] **Tell people about updates, and install them from the app**
-  - When the app opens, not the game: look for a newer version, show "Version X is ready", and update only if the person says yes. One click downloads the installer and runs it, which also backs up saves
-  - Later the same for mods, which each need a place in `mod.ini` to say where they come from
-  - Has to wait until the repositories are public. People cannot see releases of a private one
-  - Safety first, because it runs a downloaded program: only from this repository over HTTPS, and only if its signature or checksum is right. Best done after code signing
-  - No connection, or GitHub not answering, must never get in the way. A setting turns the check off
-  - Update SECURITY.md, which now says nothing goes online. The loader inside the game stays offline
-  - Release pages are needed first: publishing one has not worked from the current setup yet
-- [ ] Leave the game's `dumps` and `log` folders out of save backups. They are not saves, they add up, and dumps hold the Steam account number
+- [ ] The same update check for mods, which each need a place in `mod.ini` to say where they come from
 - [ ] Update the mods for new game builds
 
 ## Mod ideas

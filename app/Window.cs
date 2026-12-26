@@ -1,4 +1,5 @@
 // The Mod Loader window. Saves: back up, restore, delete. Mods: what is installed, on or off.
+// Along the bottom: this version, and the next one when there is one.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -23,7 +24,9 @@ class MainWindow : Form
     readonly Lamp status = new Lamp(), modStatus = new Lamp();
     readonly Notes backups, installed;
     readonly ListBox list, modList;
-    readonly JobButton backUp, restore, delete, openMods;
+    readonly JobButton backUp, restore, delete, openMods, update, updateSwitch;
+    readonly Label versionLine;
+    Release newer;
     readonly Timer watch = new Timer(), roll = new Timer();
     List<Backup> items = new List<Backup>();
     List<ModInfo> modItems = new List<ModInfo>();
@@ -111,7 +114,15 @@ class MainWindow : Form
         modsPage.Controls.AddRange(new Control[] { modStatus, installed, openMods, tip });
 
         savesPage.Bounds = modsPage.Bounds = Ui.R(0, 188, W, 446);
-        Controls.AddRange(new Control[] { belt, savesPage, modsPage });
+        // ---- updates
+        versionLine = new Label { Bounds = Ui.R(24, 646, 400, 32), Font = Ui.Body, ForeColor = Ui.Dust, BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleLeft };
+        updateSwitch = new JobButton("", Look.Quiet) { Bounds = Ui.R(426, 646, 230, 32), TextAlign = ContentAlignment.MiddleRight };
+        update = new JobButton("", Look.Yellow) { Bounds = Ui.R(24, 636, 632, 48), Visible = false };
+        updateSwitch.Click += async delegate { await SwitchUpdates(); };
+        update.Click += async delegate { await InstallUpdate(); };
+        ShowVersion(fixedScale ? "It is the newest." : "");
+        if (!fixedScale) Shown += async delegate { if (Updater.Enabled) await LookForUpdate(); };
+        Controls.AddRange(new Control[] { belt, savesPage, modsPage, update, versionLine, updateSwitch });
 
         FormClosing += delegate(object o, FormClosingEventArgs e)
         {
@@ -136,7 +147,47 @@ class MainWindow : Form
     public void Pose(string how)
     {
         if (how == "mods") modsTab.Checked = true;
+        if (how == "update") { newer = new Release { Version = new Version(1, 0, 0) }; ShowVersion(""); }
         if (how == "busy") { busy = true; note = "Backing up your saves..."; wheelAt = 120; UpdateState(); Refresh(); }
+    }
+
+    // ---- updates ------------------------------------------------------------
+    void ShowVersion(string more)
+    {
+        versionLine.Text = "Version " + Updater.Current + ". " + more;
+        updateSwitch.Text = Updater.Enabled ? "&Turn off update checks" : "&Turn on update checks";
+        update.Visible = newer != null;
+        versionLine.Visible = updateSwitch.Visible = newer == null;
+        if (newer != null) update.Text = "&Update to version " + newer.Version;
+    }
+
+    // Runs by itself when the window opens. A failed check is one quiet line, never a pop-up.
+    async Task LookForUpdate()
+    {
+        ShowVersion("Looking for a newer one...");
+        string more = "It is the newest.";
+        try { newer = await Task.Run(() => Updater.Check()); }
+        catch (Exception) { more = "Could not check for a newer one."; }
+        if (IsDisposed) return;
+        ShowVersion(more);
+    }
+
+    async Task SwitchUpdates()
+    {
+        bool on = !Updater.Enabled;
+        try { Updater.Enabled = on; }
+        catch (Exception e) { Say("The setting could not be saved.\n\n" + e.Message, MessageBoxIcon.Warning); return; }
+        if (on) await LookForUpdate(); else ShowVersion("Update checks are off.");
+    }
+
+    async Task InstallUpdate()
+    {
+        if (newer == null) return;
+        if (SaveStore.GameIsRunning()) { Say("Dirt Town is running. Close the game, then update.", MessageBoxIcon.Information); return; }
+        string ask = "Update Mod Loader from " + Updater.Current + " to " + newer.Version + "?\n\n" +
+                     "This window closes, your saves are backed up, and Mod Loader opens again when it is done. Your mods stay as they are.";
+        if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (await Work("Downloading the update...", delegate { Updater.Install(newer); })) Close();
     }
 
     void ShowPage()
@@ -241,9 +292,10 @@ class MainWindow : Form
         restore.Enabled = ready && list.SelectedIndex >= 0;
         delete.Enabled = !busy && list.SelectedIndex >= 0;    // safe while the game runs: it never reads backups
         list.Enabled = !busy;
+        update.Enabled = updateSwitch.Enabled = !busy;
         status.Show(busy ? note : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : note ?? "Ready. Dirt Town is closed.", gameRunning && !busy);
         bool wait = gameRunning && !loaderWarn;
-        modStatus.Show(wait ? "Dirt Town is running. Changes here count the next time it starts." : loaderNote, wait || loaderWarn);
+        modStatus.Show(busy ? note : wait ? "Dirt Town is running. Changes here count the next time it starts." : loaderNote, wait || loaderWarn);
     }
 
     void DrawBackup(object sender, DrawItemEventArgs e)

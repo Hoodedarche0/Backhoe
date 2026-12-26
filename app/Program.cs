@@ -1,7 +1,8 @@
 // The Mod Loader window. Saves tab: back up, restore, delete. Mods tab: what is installed.
 //
 // For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --list-mods <file.txt> | --mod-on <folder> | --mod-off <folder>
-//                         --screenshot <file.png> [mods | busy] [scale]
+//                         --screenshot <file.png> [mods | busy | update] [scale]
+//                         --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
 // Exit codes: 0 done, 1 refused or failed.
 using System;
 using System.Collections.Generic;
@@ -17,7 +18,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Mod Loader for Dirt Town")]
 [assembly: AssemblyProduct("Mod Loader for Dirt Town")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.8.0.0")]
+[assembly: AssemblyVersion("0.9.0.0")]
 
 static class Program
 {
@@ -47,6 +48,7 @@ static class Program
                                 MainWindow.Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return 1;
             }
+            Updater.CleanUp();
             Application.Run(new MainWindow(store, false));
             GC.KeepAlive(one);
             return 0;
@@ -75,6 +77,23 @@ static class Program
             if (mod == null) return 1;
             mods.Switch(mod, args[0] == "--mod-on");
             return 0;
+        }
+        if ((args[0] == "--check-for-update" && args.Length == 2) || (args[0] == "--read-release" && args.Length == 3))
+        {
+            string answer;
+            try
+            {
+                Release r = args.Length == 2 ? Updater.Check() : Updater.Read(File.ReadAllText(args[1]), Updater.Current);
+                answer = r == null ? "newest" : r.Version + "|" + r.Url + "|" + r.Sha256;
+            }
+            catch (Exception e) { answer = "failed: " + e.Message; }
+            File.WriteAllText(args[args.Length - 1], answer);
+            return 0;
+        }
+        if (args[0] == "--verify-setup" && args.Length == 4)
+        {
+            using (var f = new FileStream(args[1], FileMode.Open, FileAccess.Read, FileShare.Read))
+                return Updater.Problem(f, Path.GetFullPath(args[1]), args[2], new Version(args[3])) == null ? 0 : 1;
         }
         if (args[0] == "--screenshot" && args.Length >= 2)
         {

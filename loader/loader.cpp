@@ -22,7 +22,7 @@ static const char* const kReal[17] = {
 
 // The installer looks for this text to tell this loader from another one.
 extern "C" __declspec(dllexport) const char ModLoaderVersion[];
-extern "C" const char ModLoaderVersion[] = "Mod Loader for Dirt Town 0.8.0";
+extern "C" const char ModLoaderVersion[] = "Mod Loader for Dirt Town 0.9.0";
 
 // ---- small helpers (the loader uses no C runtime) ---------------------------
 static WCHAR g_mods[MAX_PATH + 8];          // "<game>\mods\"

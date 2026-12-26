@@ -33,7 +33,7 @@ It is hard to go wrong:
 
 If Steam asks which saves to keep after a restore, choose the ones on this PC.
 
-Running setup also makes a backup before it changes anything. Backups cover every Steam account on this Windows account: saves, your own sites, progress, paint and settings. Photos, movies and downloaded mods are not included, and a restore leaves them alone. Everything is in `%APPDATA%\Dirt Town Save Backups`.
+Running setup also makes a backup before it changes anything. Backups cover every Steam account on this Windows account: saves, your own sites, progress, paint and settings. Photos, movies, downloaded mods, logs and debug dumps are not included, and a restore leaves them alone. Everything is in `%APPDATA%\Dirt Town Save Backups`.
 
 Copying `version.dll` in by hand does not make a backup or add the app. Use the installer.
 
@@ -57,6 +57,14 @@ The **Mods** tab of the app lists every mod with its version, has a switch for e
 Flip the switch next to a mod to turn it on or off. It counts from the next time the game starts. The switch adds or removes an empty file named `disabled` in the mod's folder, which you can also do by hand.
 
 Mods are programs with full access to your files. Only install ones you trust, and do not run the game as administrator. See [SECURITY.md](SECURITY.md).
+
+## Updates
+
+Mod Loader looks for a newer version when you open it. If there is one, a yellow button appears at the bottom of the window. Nothing is downloaded or installed until you click it and say yes.
+
+An update backs up your saves, keeps your mods and settings, and opens Mod Loader again when it is done. Close the game first. **Turn off update checks** is at the bottom of the window.
+
+Mods are not updated this way yet.
 
 ## Uninstall
 
@@ -99,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File app\build.ps1
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
 ```
 
-The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.8.0` publishes a release.
+The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.9.0` publishes a release.
 
 ## Code signing policy
 
@@ -111,7 +119,9 @@ Releases are not signed yet. We plan to apply to SignPath Foundation, which sign
 
 ## Privacy
 
-Mod Loader does not send any information anywhere. It has no accounts, statistics or network code. Its log and your save backups stay on your PC. Mods are separate programs and can behave differently.
+Mod Loader collects nothing about you, and has no accounts or statistics. Its log and your save backups stay on your PC.
+
+When you open the app, it asks GitHub for the newest version number. No information about you or your PC is added to that request, but GitHub sees your IP address, as any website does ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). You can turn this off at the bottom of the window. The loader inside the game never goes online. Mods are separate programs and can behave differently.
 
 ## Licence
 

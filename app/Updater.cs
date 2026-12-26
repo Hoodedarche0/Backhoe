@@ -1,0 +1,182 @@
+// Looks for a newer Mod Loader on its GitHub page, downloads it and starts its installer.
+//
+// This runs a downloaded program, so it is strict. The file must come from this project's own
+// releases over HTTPS, match the SHA-256 that GitHub lists, be signed by SignPath Foundation with
+// a signature Windows accepts, and say that it is this product in the version that was offered.
+// If anything is off, nothing is run.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+public class Release
+{
+    public Version Version;
+    public string Url, Sha256;
+}
+
+public static class Updater
+{
+    const string Latest = "https://api.github.com/repos/Hoodedarche0/mod-loader/releases/latest";
+    const string Downloads = "https://github.com/Hoodedarche0/mod-loader/releases/download/";
+    const string FileName = "ModLoaderSetup.exe", Product = "Mod Loader for Dirt Town", Signer = "SignPath Foundation";
+    const string Settings = @"HKEY_CURRENT_USER\Software\Mod Loader for Dirt Town";
+    const string FolderPrefix = "ModLoaderUpdate-";
+    const int MaxInfo = 1 << 20, MaxSetup = 64 << 20;
+
+    public static Version Current
+    {
+        get { Version v = Assembly.GetExecutingAssembly().GetName().Version; return new Version(v.Major, v.Minor, v.Build); }
+    }
+
+    // On unless the person turned it off.
+    public static bool Enabled
+    {
+        get { object v = Registry.GetValue(Settings, "CheckForUpdates", 1); return !(v is int) || (int)v != 0; }
+        set { Registry.SetValue(Settings, "CheckForUpdates", value ? 1 : 0, RegistryValueKind.DWord); }
+    }
+
+    // The newer version, or null if this one is the newest.
+    public static Release Check()
+    {
+        using (var memory = new MemoryStream())
+        {
+            Fetch(Latest, memory, MaxInfo, 10000);
+            return Read(Encoding.UTF8.GetString(memory.ToArray()), Current);
+        }
+    }
+
+    public static Release Read(string json, Version current)
+    {
+        var info = new JavaScriptSerializer { MaxJsonLength = MaxInfo }.DeserializeObject(json) as Dictionary<string, object>;
+        if (info == null) throw new InvalidDataException("GitHub's answer could not be read.");
+        if (Equals(Get(info, "draft"), true) || Equals(Get(info, "prerelease"), true)) return null;
+        Match tag = Regex.Match(Get(info, "tag_name") as string ?? "", @"\Av([0-9]{1,5})\.([0-9]{1,5})\.([0-9]{1,5})\z");
+        if (!tag.Success) throw new InvalidDataException("The newest release has no version number.");
+        var version = new Version(int.Parse(tag.Groups[1].Value), int.Parse(tag.Groups[2].Value), int.Parse(tag.Groups[3].Value));
+        if (version <= current) return null;
+
+        var assets = Get(info, "assets") as IEnumerable;
+        Dictionary<string, object> file = assets == null ? null : assets.OfType<Dictionary<string, object>>().FirstOrDefault(a => FileName.Equals(Get(a, "name") as string));
+        if (file == null) throw new InvalidDataException("The newest release has no installer.");
+        string url = Get(file, "browser_download_url") as string ?? "";
+        if (url != Downloads + tag.Value + "/" + FileName) throw new InvalidDataException("The download is not where it should be.");
+        Match digest = Regex.Match(Get(file, "digest") as string ?? "", @"\Asha256:([0-9a-f]{64})\z");
+        if (!digest.Success) throw new InvalidDataException("The download has no checksum.");
+        return new Release { Version = version, Url = url, Sha256 = digest.Groups[1].Value };
+    }
+
+    static object Get(Dictionary<string, object> d, string key) { object v; return d.TryGetValue(key, out v) ? v : null; }
+
+    // Downloads, checks and starts the installer. It waits for this window to close, and opens it again after.
+    public static void Install(Release release)
+    {
+        // A new folder with a random name, so nothing can be waiting in it for the installer to pick up.
+        string folder = Path.Combine(Path.GetTempPath(), FolderPrefix + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string file = Path.Combine(folder, FileName);
+        using (var to = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None)) Fetch(release.Url, to, MaxSetup, 30000);
+        // Held open from the check until it runs, so it cannot be swapped in between.
+        using (var hold = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            string problem = Problem(hold, file, release.Sha256, release.Version);
+            if (problem != null)
+                throw new InvalidDataException("The update did not pass its safety check, so it was not installed. Nothing has changed.\n\n" + problem);
+            Process.Start(new ProcessStartInfo(file, "/SILENT /NORESTART /UPDATE=1") { UseShellExecute = false, WorkingDirectory = folder }).Dispose();
+        }
+    }
+
+    // What is wrong with a downloaded installer, or null if nothing is.
+    public static string Problem(Stream content, string file, string sha256, Version version)
+    {
+        string got;
+        using (var sha = SHA256.Create()) got = BitConverter.ToString(sha.ComputeHash(content)).Replace("-", "").ToLowerInvariant();
+        if (got != sha256) return "The file is damaged or was changed on the way.";
+        if (!SignatureIsValid(file)) return "The file has no valid signature.";
+        using (var cert = new X509Certificate2(X509Certificate.CreateFromSignedFile(file)))
+            if (cert.GetNameInfo(X509NameType.SimpleName, false) != Signer) return "The file was signed by someone else.";
+        FileVersionInfo info = FileVersionInfo.GetVersionInfo(file);
+        if ((info.ProductName ?? "").Trim() != Product) return "The file is a different program.";
+        if (new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart) != version) return "The file is a different version.";
+        return null;
+    }
+
+    // Installers from earlier updates. One that is still running is left for next time.
+    public static void CleanUp()
+    {
+        try
+        {
+            foreach (string d in Directory.GetDirectories(Path.GetTempPath(), FolderPrefix + "*"))
+                if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0)
+                    try { Directory.Delete(d, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    static void Fetch(string url, Stream to, int most, int timeout)
+    {
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        var ask = (HttpWebRequest)WebRequest.Create(url);
+        ask.UserAgent = "ModLoader";      // GitHub wants a name. Nothing about the person or PC is sent.
+        ask.Timeout = ask.ReadWriteTimeout = timeout;
+        ask.MaximumAutomaticRedirections = 5;
+        using (var answer = (HttpWebResponse)ask.GetResponse())
+        {
+            Uri from = answer.ResponseUri;
+            if (from.Scheme != "https" || !(from.Host == "api.github.com" || from.Host == "github.com" || from.Host.EndsWith(".githubusercontent.com")))
+                throw new InvalidDataException("The download came from an unexpected place.");
+            using (Stream s = answer.GetResponseStream())
+            {
+                var part = new byte[65536];
+                int n, total = 0;
+                while ((n = s.Read(part, 0, part.Length)) > 0)
+                {
+                    if ((total += n) > most) throw new InvalidDataException("The download is far too big.");
+                    to.Write(part, 0, n);
+                }
+            }
+        }
+    }
+
+    // ---- Windows' own signature check, the one Explorer uses
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct FileInfoW { public int Size; public string Path; public IntPtr File, Subject; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct TrustData
+    {
+        public int Size; public IntPtr Policy, Sip; public int Ui, Revocation, Choice; public IntPtr File;
+        public int Action; public IntPtr State, Url; public int Flags, Context; public IntPtr Settings;
+    }
+
+    [DllImport("wintrust.dll", CharSet = CharSet.Unicode)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    static extern int WinVerifyTrust(IntPtr window, ref Guid action, ref TrustData data);
+
+    static bool SignatureIsValid(string path)
+    {
+        var action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+        var file = new FileInfoW { Size = Marshal.SizeOf(typeof(FileInfoW)), Path = path };
+        IntPtr p = Marshal.AllocHGlobal(file.Size);
+        try
+        {
+            Marshal.StructureToPtr(file, p, false);
+            // No windows, check the file, keep no state, trust only what is right for running programs.
+            var data = new TrustData { Size = Marshal.SizeOf(typeof(TrustData)), Ui = 2, Revocation = 0, Choice = 1, File = p, Action = 0, Flags = 0x100 };
+            return WinVerifyTrust(new IntPtr(-1), ref action, ref data) == 0;
+        }
+        finally { Marshal.DestroyStructure(p, typeof(FileInfoW)); Marshal.FreeHGlobal(p); }
+    }
+}

@@ -6,11 +6,12 @@
 
 - **Mods run as you.** A mod is a normal program inside the game. It can read your files and use your network connection. The loader does not and cannot sandbox it.
 - **Do not run the game as administrator.** The mods folder can be changed by any program running under your account, so an elevated game would give those programs admin rights.
-- **The loader has no network code** and never downloads or updates anything.
+- **The loader inside the game has no network code.** Only the Mod Loader app goes online, to look for its own updates on GitHub. That can be turned off.
 - **The installer is not code signed.** Only use one that came from this repository's own builds.
 
 ## How it is protected
 
+- An update runs only if you say yes, and only if the file comes from this repository's releases over HTTPS, matches the SHA-256 GitHub lists, has a valid signature by SignPath Foundation, and is this product in the version that was offered. An unsigned file is never run.
 - The real `version.dll` is loaded from System32 by full path. A mod's own DLLs are looked up only in its folder and System32.
 - Patches are checked byte by byte, limited to the game's code, and applied all together or not at all.
 - The installer works for the current user only and never asks for admin rights.

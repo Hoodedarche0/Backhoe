@@ -29,8 +29,8 @@ public class SaveStore
 {
     const string Stamp = "yyyy-MM-dd_HH-mm-ss";
     const string Auto = "_before-restore";
-    // Big folders inside an account that hold no saves. The installer skips the same ones.
-    static readonly string[] Skipped = { "movies", "photos", "remote-mods", "workshop-mods" };
+    // Folders inside an account that hold no saves. The installer skips the same ones.
+    static readonly string[] Skipped = { "dumps", "log", "movies", "photos", "remote-mods", "workshop-mods" };
 
     readonly string live, incoming, outgoing, backups;
 
