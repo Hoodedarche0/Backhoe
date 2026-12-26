@@ -22,7 +22,7 @@ static const char* const kReal[17] = {
 
 // The installer looks for this text to tell this loader from another one.
 extern "C" __declspec(dllexport) const char ModLoaderVersion[];
-extern "C" const char ModLoaderVersion[] = "Mod Loader for Dirt Town 0.6.0";
+extern "C" const char ModLoaderVersion[] = "Mod Loader for Dirt Town 0.7.0";
 
 // ---- small helpers (the loader uses no C runtime) ---------------------------
 static WCHAR g_mods[MAX_PATH + 8];          // "<game>\mods\"
@@ -75,7 +75,16 @@ static void ApiLog(const char* mod, const char* text) { Text t; t << "[" << mod 
 static bool WriteCode(void*, uint8_t* at, const uint8_t* bytes, uint32_t size) {
     DWORD old, ignored;
     if (!VirtualProtect(at, size, PAGE_EXECUTE_READWRITE, &old)) return false;
-    for (uint32_t i = 0; i < size; ++i) ((volatile uint8_t*)at)[i] = bytes[i];
+    // The game may be running this code. Where the bytes share one aligned 8, swap them in one step.
+    volatile uint64_t* word = (volatile uint64_t*)((uintptr_t)at & ~(uintptr_t)7);
+    const uint32_t shift = (uint32_t)((uintptr_t)at & 7);
+    if (shift + size <= 8) {
+        uint64_t v = *word;
+        for (uint32_t i = 0; i < size; ++i) ((uint8_t*)&v)[shift + i] = bytes[i];
+        *word = v;
+    } else {
+        for (uint32_t i = 0; i < size; ++i) ((volatile uint8_t*)at)[i] = bytes[i];
+    }
     VirtualProtect(at, size, old, &ignored);
     FlushInstructionCache(GetCurrentProcess(), at, size);
     return true;
@@ -87,17 +96,54 @@ static long Exchange(volatile long* v, long n) { return InterlockedExchange(v, n
 static long Exchange(volatile long* v, long n) { return __atomic_exchange_n(v, n, __ATOMIC_SEQ_CST); }
 #endif
 
-static int ApiPatch(const char* mod, const ModLoaderPatch* p, uint32_t n) {
+static int ApplyLocked(const char* mod, const ModLoaderPatch* p, uint32_t n) {
     uint32_t at = 0;
-    while (Exchange(&g_patching, 1)) Sleep(1);
     const PatchResult r = ApplyPatches(&g_ledger, g_game, g_code_begin, g_code_end, p, n, WriteCode, 0, &at);
-    Exchange(&g_patching, 0);
     if (r == PATCH_OK) return 1;
     static const char* const why[] = { "", "invalid patch", "the game's code is different here",
                                        "another mod already changed this place", "the memory could not be written" };
     Text t; t << "patch refused at 0x"; t.num(at, 16) << ": " << why[r] << ". Nothing was changed.";
     ApiLog(mod, t.s);
     return 0;
+}
+
+static int ApiPatch(const char* mod, const ModLoaderPatch* p, uint32_t n) {
+    while (Exchange(&g_patching, 1)) Sleep(1);
+    const int ok = ApplyLocked(mod, p, n);
+    Exchange(&g_patching, 0);
+    return ok;
+}
+
+// A page close enough to the game for its calls to reach, for one small jump to a mod. Each jump
+// has its own page, so adding one never touches a page the game may be running from.
+static uint8_t* NewStubPage() {
+    static uintptr_t step = 1;
+    for (; step < 0x7000; ++step) {                                    // 64 KB steps, up to about 1.8 GB below
+        const uintptr_t down = step << 16;
+        if ((uintptr_t)g_game <= down + 0x10000) break;
+        uint8_t* page = (uint8_t*)VirtualAlloc(g_game - down, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        if (page) { ++step; return page; }
+    }
+    return 0;
+}
+
+static int ApiHookCall(const char* mod, uint32_t call_rva, uint32_t target_rva, void* function, void** original) {
+    if (!function || !original) return 0;
+    while (Exchange(&g_patching, 1)) Sleep(1);
+    int ok = 0;
+    DWORD old;
+    ModLoaderPatch p;
+    uint8_t* stub = NewStubPage();
+    if (stub) WriteStub(stub, function);
+    if (!stub || !VirtualProtect(stub, 4096, PAGE_EXECUTE_READ, &old) || !CallPatch(call_rva, target_rva, g_game, stub, &p)) {
+        ApiLog(mod, "no memory near the game for this change. Nothing was changed.");
+    } else {
+        FlushInstructionCache(GetCurrentProcess(), stub, 14);
+        *original = g_game + target_rva;       // set first: the game may make this call at once
+        ok = ApplyLocked(mod, &p, 1);
+    }
+    Exchange(&g_patching, 0);
+    return ok;
 }
 
 static int ApiConfigInt(const char* mod, const char* key, int fallback, int low, int high) {
@@ -107,7 +153,7 @@ static int ApiConfigInt(const char* mod, const char* key, int fallback, int low,
     return v < low ? low : v > high ? high : v;
 }
 
-static ModLoaderApi g_api = { MOD_LOADER_ABI, g_build, 0, ApiLog, ApiPatch, ApiConfigInt };
+static ModLoaderApi g_api = { MOD_LOADER_ABI, g_build, 0, ApiLog, ApiPatch, ApiConfigInt, ApiHookCall };
 
 // ---- startup ----------------------------------------------------------------
 static bool ReadImage() {

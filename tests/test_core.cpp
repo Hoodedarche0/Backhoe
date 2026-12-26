@@ -26,5 +26,12 @@ int main() {
     char id[13]; const char s[] = "x\0" "8bc760ee0dcf\0" "CAMERA\0" "8bc760ee0dcf\0" "0.2.0\0";
     CHECK(FindBuildId((const uint8_t*)s, sizeof s, id) && !strcmp(id, "8bc760ee0dcf"));
     CHECK(!FindBuildId((const uint8_t*)"\0" "8bc760ee0dcf\0" "CAMERA\0", 21, id) && !id[0]);
+    // Taking over a call
+    uint8_t* near = m + 40; ModLoaderPatch c;
+    CHECK(CallPatch(10, 30, m, near, &c) && c.size == 5 && c.expect[0] == 0xe8 && c.expect[1] == 15 && !c.expect[4] && c.replace[1] == 25);
+    CHECK(CallPatch(30, 10, m, near, &c) && c.expect[1] == (uint8_t)-25 && c.expect[4] == 0xff);
+    CHECK(!CallPatch(10, 30, m, m + ((int64_t)3 << 30), &c));
+    uint8_t stub[14]; WriteStub(stub, m); uint8_t* back; memcpy(&back, stub + 6, 8);
+    CHECK(stub[0] == 0xff && stub[1] == 0x25 && !stub[2] && back == m);
     puts("core tests passed");
 }

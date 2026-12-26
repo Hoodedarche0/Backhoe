@@ -81,7 +81,7 @@ Dirt Town can only use one `version.dll`, so two loaders cannot run together. If
 ## Make a mod
 
 1. Copy `mods/_template`. Give the folder and the `.cpp` file your mod's name.
-2. Write your mod. The whole API is one short header, [`sdk/mod_loader.h`](sdk/mod_loader.h): write to the log, read a setting, and patch the game in memory.
+2. Write your mod. The whole API is one short header, [`sdk/mod_loader.h`](sdk/mod_loader.h): write to the log, read a setting, patch the game in memory, and take over one of its calls.
 3. Put your mod's name and version in `mod.ini`. The app and the log show them.
 4. Run `python build.py`. Your mod is in `dist/mods`.
 
@@ -99,7 +99,7 @@ powershell -ExecutionPolicy Bypass -File app\build.ps1
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
 ```
 
-The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.6.0` publishes a release.
+The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.7.0` publishes a release.
 
 ## Licence
 

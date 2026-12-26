@@ -53,6 +53,29 @@ inline PatchResult ApplyPatches(PatchLedger* ledger, uint8_t* image, uint32_t co
     return PATCH_OK;
 }
 
+// Works out the patch that points a call at `stub`. False if the call cannot reach that far.
+// The expected bytes hold the call to target_rva, so ApplyPatches refuses anything else.
+inline bool CallPatch(uint32_t call_rva, uint32_t target_rva, const uint8_t* image, const uint8_t* stub, ModLoaderPatch* out) {
+    const int64_t to = (int64_t)(intptr_t)stub - (int64_t)((intptr_t)image + call_rva + 5);
+    if (to < INT32_MIN || to > INT32_MAX) return false;
+    const uint32_t now = target_rva - (call_rva + 5), then = (uint32_t)(int32_t)to;
+    out->rva = call_rva;
+    out->size = 5;
+    out->expect[0] = out->replace[0] = 0xe8;
+    for (int i = 0; i < 4; ++i) {
+        out->expect[1 + i] = (uint8_t)(now >> (8 * i));
+        out->replace[1 + i] = (uint8_t)(then >> (8 * i));
+    }
+    return true;
+}
+
+// jmp [rip+0] ; address. 14 bytes that reach any function from close to the game.
+inline void WriteStub(uint8_t* at, const void* function) {
+    static const uint8_t jump[6] = { 0xff, 0x25, 0, 0, 0, 0 };
+    for (int i = 0; i < 6; ++i) at[i] = jump[i];
+    for (int i = 0; i < 8; ++i) at[6 + i] = (uint8_t)((uint64_t)(uintptr_t)function >> (8 * i));
+}
+
 // The game stores its build id and version as neighbouring strings: "8bc760ee0dcf\0" "0.2.0\0".
 inline bool FindBuildId(const uint8_t* s, uint64_t n, char out[13]) {
     out[0] = 0;

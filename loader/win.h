@@ -17,6 +17,10 @@ typedef int64_t (*FARPROC)();
 #define MAX_PATH 260
 #define DLL_PROCESS_ATTACH 1
 #define PAGE_EXECUTE_READWRITE 0x40
+#define PAGE_READWRITE 4
+#define PAGE_EXECUTE_READ 0x20
+#define MEM_COMMIT 0x1000
+#define MEM_RESERVE 0x2000
 #define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
 #define GENERIC_WRITE 0x40000000UL
 #define FILE_SHARE_READ 1
@@ -50,6 +54,7 @@ __declspec(dllimport) BOOL FindNextFileW(HANDLE, WIN32_FIND_DATAW*);
 __declspec(dllimport) BOOL FindClose(HANDLE);
 __declspec(dllimport) UINT GetPrivateProfileIntW(const WCHAR*, const WCHAR*, int, const WCHAR*);
 __declspec(dllimport) DWORD GetPrivateProfileStringW(const WCHAR*, const WCHAR*, const WCHAR*, WCHAR*, DWORD, const WCHAR*);
+__declspec(dllimport) void* VirtualAlloc(void*, SIZE_T, DWORD, DWORD);
 __declspec(dllimport) BOOL VirtualProtect(void*, SIZE_T, DWORD, DWORD*);
 __declspec(dllimport) BOOL FlushInstructionCache(HANDLE, const void*, SIZE_T);
 __declspec(dllimport) HANDLE GetCurrentProcess();

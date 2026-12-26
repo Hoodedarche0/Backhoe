@@ -34,6 +34,13 @@ jobs:
           & $iscc /Q installer\mod-loader.iss
           if ($LASTEXITCODE) { exit 1 }
           Get-FileHash dist\ModLoaderSetup.exe | Format-List
+      - name: Scan with Microsoft Defender
+        run: |
+          $scan = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $scan -SignatureUpdate | Select-Object -Last 2
+          & $scan -Scan -ScanType 3 -File (Resolve-Path dist) -DisableRemediation
+          if ($LASTEXITCODE -eq 2) { throw 'Microsoft Defender flagged a file.' }
+          Write-Host "Defender exit code $LASTEXITCODE"; $global:LASTEXITCODE = 0
       - name: Install, run and uninstall on Windows
         run: ./tests/windows-test.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
