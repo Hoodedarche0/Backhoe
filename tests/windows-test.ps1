@@ -300,6 +300,9 @@ Set-Content "$game\mods\test-mod\disabled" ''
 Check 'it shows a mod that is off here' (@((CompareCode) -like 'different|*turned off here*').Count -eq 1)
 Move-Item "$game\mods\test-mod" "$game\test-mod-away"
 Check 'it shows a mod that is missing here' (@((CompareCode) -like 'different|*do not have it*').Count -eq 1)
+# Made by Backhoe 0.11, before codes said where a mod is from.
+Set-Content $code 'BACKHOE1-z59JUsvlLEktLtHNzU_hDAEyFHyBDEM9Yz0DrmLOnMzczBJOYy4A'
+Check 'a code from an older Backhoe still works' (@((CompareCode) -like 'different|Test Mod 1.3.0|You do not have it*').Count -eq 1)
 Move-Item "$game\test-mod-away" "$game\mods\test-mod"
 foreach ($broken in $text.Substring(0, $text.Length - 6), 'BACKHOE1-', 'BACKHOE1-!!!!', 'hello', '', ('BACKHOE1-' + ('A' * 20000))) {
     Set-Content $code $broken
@@ -310,6 +313,26 @@ Copy-Item $source "$game\mods" -Recurse
 New-Item "$game\mods\nested\nested" -ItemType Directory | Out-Null
 Set-Content "$game\mods\nested\nested\nested.dll" 'x'
 Check 'the mod is back for the rest of the tests' ((Play) -eq 7)
+
+# ---- The list for people, and mods for other loaders
+New-Item "$game\mods\roadroller" -ItemType Directory | Out-Null
+Copy-Item "$env:WINDIR\System32\version.dll" "$game\mods\roadroller\roadroller.dll"
+New-Item "$game\mods\more-dynamite" -ItemType Directory | Out-Null
+Copy-Item $dll "$game\mods\more-dynamite\more-dynamite.dll"
+Set-Content "$game\mods\more-dynamite\mod.ini" "[mod]`r`nname = More Dynamite`r`nversion = 0.0.1"
+Run $app "--mod-list `"$answer`"" | Out-Null
+$l = Get-Content $answer
+$l | ForEach-Object { Write-Host "    $_" }
+Check 'the list has names and versions' ($l -contains '- Test Mod 1.2.3' -and $l -contains '- More Dynamite 0.0.1')
+Check 'and where to get them' ($l -contains '  https://github.com/Hoodedarche0/more-dynamite/releases')
+Check 'but not a mod for another loader, or one that is off' (@($l -like '*roadroller*').Count -eq 0 -and @($l -like '*turned-off*').Count -eq 0)
+Check 'the health check explains the one for another loader' (@((Health) -like 'problem|roadroller was made for another mod loader*Set it aside').Count -eq 1)
+Health 'fix' | Out-Null
+Check 'and can set it aside' ((Test-Path "$game\mods\_roadroller\roadroller.dll") -and -not (Test-Path "$game\mods\roadroller"))
+Remove-Item "$game\mods\_roadroller" -Recurse
+if (Test-Path "$game\mods\nested") { Remove-Item "$game\mods\nested" -Recurse }
+New-Item "$game\mods\nested\nested" -ItemType Directory | Out-Null
+Set-Content "$game\mods\nested\nested\nested.dll" 'x'
 
 # ---- Updates
 $json = Join-Path $env:TEMP 'release.json'
@@ -333,6 +356,34 @@ Check 'so is a release with no installer' ((Release 'v9.8.7' "$page/v9.8.7/other
 Check 'so is a strange version' ((Release '../v9.8.7' "$page/v9.8.7/BackhoeSetup.exe" "sha256:$hash") -like 'failed*')
 Check 'asking GitHub never breaks the app' ((Run $app "--check-for-update `"$answer`"") -eq 0)
 Write-Host "ok: GitHub says: $(Get-Content $answer -Raw)"
+
+function ModRelease($version, $repo, $url, $digest = "sha256:$hash", $name = 'big-crew.zip') {
+    Set-Content $json "{`"tag_name`":`"v2.0.0`",`"assets`":[{`"name`":`"$name`",`"browser_download_url`":`"$url`",`"digest`":`"$digest`"}]}"
+    Run $app "--read-mod-release `"$json`" big-crew $version $repo `"$answer`"" | Out-Null
+    return Get-Content $answer -Raw
+}
+$good = 'https://github.com/someone/big-crew/releases/download/v2.0.0/big-crew.zip'
+Check 'a newer mod is found' ((ModRelease '1.9.9' 'someone/big-crew' $good) -eq "2.0.0|$good")
+Check 'but not the same one' ((ModRelease '2.0.0' 'someone/big-crew' $good) -eq 'newest')
+Check 'nor one from another page' ((ModRelease '1.0.0' 'other/big-crew' $good) -like 'failed*')
+Check 'nor one without a checksum' ((ModRelease '1.0.0' 'someone/big-crew' $good '') -like 'failed*')
+Check 'nor another file' ((ModRelease '1.0.0' 'someone/big-crew' $good "sha256:$hash" 'other.zip') -like 'failed*')
+
+# For real, from GitHub. Build machines share an address, so GitHub sometimes says no: that is not our fault.
+Run $app "--update-mods `"$answer`"" | Out-Null
+$said = Get-Content $answer -Raw
+Write-Host "    $said"
+if ($said -like '*403*' -or $said -like '*429*') { Write-Host 'ok: SKIPPED, GitHub is busy' }
+else {
+    Check 'an old mod is updated from its own page' ($said -like '*updated more-dynamite to*' -and (Get-Content "$game\mods\more-dynamite\mod.ini" -Raw) -notlike '*0.0.1*')
+}
+Run $app "--update-mods `"$answer`" big-crew" | Out-Null
+$said = Get-Content $answer -Raw
+Write-Host "    $said"
+if ($said -like '*403*' -or $said -like '*429*') { Write-Host 'ok: SKIPPED, GitHub is busy' }
+else { Check 'a missing mod can be fetched' ($said -like '*updated big-crew to*' -and (Test-Path "$game\mods\big-crew\big-crew.dll")) }
+Check 'and nothing is left over' (@(Get-ChildItem "$game\mods" -Force -Filter '.*').Count -eq 0 -and @(Get-ChildItem $env:TEMP -Directory -Filter 'BackhoeUpdate-*').Count -eq 0)
+foreach ($m in 'more-dynamite', 'big-crew') { if (Test-Path "$game\mods\$m") { Remove-Item "$game\mods\$m" -Recurse } }
 
 $sample = Join-Path $env:TEMP 'BackhoeSetup-sample.exe'
 function Verify($version = $own) { return Run $app "--verify-setup `"$sample`" $((Get-FileHash $sample).Hash.ToLower()) $version" }
@@ -382,7 +433,7 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5') {
+foreach ($tab in 'saves', 'mods', 'mod-updates', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"

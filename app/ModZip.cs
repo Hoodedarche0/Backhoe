@@ -10,6 +10,8 @@ using System.Text.RegularExpressions;
 
 public class ModZipException : Exception { public ModZipException(string m) : base(m) { } }
 
+public enum ModKind { Ours, Other, Broken }
+
 // One mod found in a zip.
 public class ZipMod
 {
@@ -95,11 +97,16 @@ public static class ModZip
     static bool IsForUs(ZipArchiveEntry e)
     {
         if (e.Length < 512 || e.Length > 64 << 20) return false;
-        byte[] b = Bytes(e, e.Length);
-        if (b[0] != 'M' || b[1] != 'Z') return false;
+        return Kind(Bytes(e, e.Length)) == ModKind.Ours;
+    }
+
+    // What a DLL is: one of ours, a real program for something else, or not a 64-bit program at all.
+    public static ModKind Kind(byte[] b)
+    {
+        if (b.Length < 512 || b[0] != 'M' || b[1] != 'Z') return ModKind.Broken;
         int pe = BitConverter.ToInt32(b, 0x3c);
-        if (pe < 0 || pe > b.Length - 6 || BitConverter.ToUInt32(b, pe) != 0x4550 || BitConverter.ToUInt16(b, pe + 4) != 0x8664) return false;
-        return Encoding.GetEncoding(28591).GetString(b).IndexOf("\0ModLoaderInit\0", StringComparison.Ordinal) >= 0;
+        if (pe < 0 || pe > b.Length - 6 || BitConverter.ToUInt32(b, pe) != 0x4550 || BitConverter.ToUInt16(b, pe + 4) != 0x8664) return ModKind.Broken;
+        return Encoding.GetEncoding(28591).GetString(b).IndexOf("\0ModLoaderInit\0", StringComparison.Ordinal) >= 0 ? ModKind.Ours : ModKind.Other;
     }
 
     // The size in a zip is only a claim, so never read more than it says.

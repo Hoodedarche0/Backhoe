@@ -41,6 +41,7 @@ public static class Health
             ModInfo mod = m;
             if (m.Folder.StartsWith("_")) continue;      // turned off on purpose
             if (m.Nested) Bad(list, m.Name + " is one folder too deep, so it will not load.", "", "Fix it", delegate { store.MoveUp(mod); });
+            else if (m.OtherLoader) Bad(list, m.Name + " was made for another mod loader.", "Backhoe cannot run it. Setting it aside puts a _ in front of its folder name, and deletes nothing.", "Set it aside", delegate { store.SetAside(mod); });
             else if (!m.Works && !m.CanSwitch) Bad(list, m.Name + " will not load.", m.State.Replace("Will not load: ", "") + ".", null, null);
             else if (m.Works && !string.IsNullOrEmpty(build) && m.GameBuilds.Count > 0 && !m.GameBuilds.Contains(build))
                 Bad(list, m.Name + " is for another version of the game.", "It does nothing until it is updated. The game may have been updated since.", "Turn it off", delegate { store.Switch(mod, false); });

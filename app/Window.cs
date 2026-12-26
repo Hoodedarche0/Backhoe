@@ -24,7 +24,7 @@ class MainWindow : Form
     readonly Lamp status = new Lamp(), modStatus = new Lamp();
     readonly Notes backups, installed;
     readonly ListBox list, modList;
-    readonly JobButton backUp, restore, delete, openMods, addMod, crew, health, showMe, play, update, updateSwitch;
+    readonly JobButton backUp, restore, delete, openMods, addMod, crew, health, showMe, play, updateMods, update, updateSwitch;
     readonly Label versionLine;
     Release newer;
     readonly Timer watch = new Timer(), roll = new Timer();
@@ -36,6 +36,7 @@ class MainWindow : Form
     bool loaderWarn;
     float wheelAt = -20;
     string gameBuild;      // null until it has been looked up
+    List<ModUpdate> newerMods = new List<ModUpdate>();
 
     class Page : Panel { public Page() { DoubleBuffered = true; BackColor = Color.Transparent; } }
 
@@ -107,13 +108,23 @@ class MainWindow : Form
         installed = new Notes("Installed mods", "No mods yet. Click Add a mod, or drop a mod's zip here.", Ui.R(24, 48, 636, 290), 58);
         modList = installed.List;
         addMod = new JobButton("&Add a mod", Look.Yellow) { Bounds = Ui.R(24, 346, 310, 54) };
-        crew = new JobButton("&Crew code", Look.Dark) { Bounds = Ui.R(346, 346, 310, 54) };
+        crew = new JobButton("&Share my mods", Look.Dark) { Bounds = Ui.R(346, 346, 310, 54) };
         openMods = new JobButton("&Open the mods folder", Look.Quiet) { Bounds = Ui.R(24, 408, 200, 32) };
         health = new JobButton("&Health check", Look.Quiet) { Bounds = Ui.R(476, 408, 180, 32), TextAlign = ContentAlignment.MiddleRight };
         showMe = new JobButton("Show me", Look.Yellow) { Bounds = Ui.R(526, 0, 130, 42), Visible = false };
         modStatus.Bounds = Ui.R(24, 0, 632, 40);
         addMod.Click += async delegate { await PickMods(); };
-        crew.Click += delegate { using (var w = new CrewWindow(mods)) w.ShowDialog(this); };
+        updateMods = new JobButton("", Look.Yellow) { Bounds = Ui.R(238, 404, 224, 40), Visible = false };
+        updateMods.Click += async delegate { await UpdateMods(newerMods.ToList(), "Update"); };
+        crew.Click += async delegate
+        {
+            List<string> wanted;
+            using (var w = new CrewWindow(mods, gameBuild)) { w.ShowDialog(this); wanted = w.Wanted; }
+            if (wanted == null) return;
+            var get = new List<ModUpdate>();
+            if (!await Work("Asking GitHub...", delegate { foreach (string f in wanted) { ModUpdate u = ModUpdates.Find(f); if (u != null) get.Add(u); } })) return;
+            await UpdateMods(get, "Get");
+        };
         health.Click += delegate { ShowHealth(); };
         showMe.Click += delegate { ShowHealth(); };
         // A zip can be dropped anywhere on the window.
@@ -135,7 +146,7 @@ class MainWindow : Form
             e.Handled = e.SuppressKeyPress = true;
             Flip(modList.SelectedIndex);
         };
-        modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, crew, openMods, health });
+        modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, crew, openMods, updateMods, health });
 
         savesPage.Bounds = modsPage.Bounds = Ui.R(0, 188, W, 446);
         // ---- updates
@@ -176,7 +187,12 @@ class MainWindow : Form
     // For pictures of the window.
     public void Pose(string how)
     {
-        if (how == "mods") modsTab.Checked = true;
+        if (how == "mods" || how == "mod-updates") modsTab.Checked = true;
+        if (how == "mod-updates")
+        {
+            newerMods.Add(new ModUpdate { Folder = "test-mod", Name = "Test Mod", Release = new Release { Version = new Version(2, 0, 0) } });
+            ReloadMods();
+        }
         if (how == "starting") { starting = DateTime.UtcNow; UpdateState(); }
         if (how == "update") { newer = new Release { Version = new Version(1, 0, 0) }; ShowVersion(""); }
         if (how == "busy") { busy = true; note = "Backing up your saves..."; wheelAt = 120; UpdateState(); Refresh(); }
@@ -197,10 +213,37 @@ class MainWindow : Form
     {
         ShowVersion("Looking for a newer one...");
         string more = "It is the newest.";
+        Task looking = LookForModUpdates();
         try { newer = await Task.Run(() => Updater.Check()); }
         catch (Exception) { more = "Could not check for a newer one."; }
         if (IsDisposed) return;
         ShowVersion(more);
+        await looking;
+    }
+
+    // Quiet too. A mod whose page cannot be read is simply not mentioned.
+    async Task LookForModUpdates()
+    {
+        List<ModInfo> now = modItems;
+        List<ModUpdate> found = await Task.Run(() => ModUpdates.Check(now, null));
+        if (IsDisposed) return;
+        newerMods = found;
+        ReloadMods();
+    }
+
+    async Task UpdateMods(List<ModUpdate> list, string verb)
+    {
+        if (busy || list.Count == 0) return;
+        if (gameRunning || starting != DateTime.MinValue) { Say("Dirt Town is running. Close the game first.", MessageBoxIcon.Information); return; }
+        string ask = verb + " " + string.Join(", ", list.Select(u => u.Name + " " + u.Release.Version)) + " from GitHub?\n\nYour settings are kept.\n\n" +
+                     string.Join("\n", list.Select(u => u.Release.Url.Substring(8, u.Release.Url.IndexOf("/releases/", StringComparison.OrdinalIgnoreCase) - 8)));
+        if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        foreach (ModUpdate u in list)
+        {
+            ModUpdate one = u;
+            if (await Work("Downloading " + one.Name + "...", delegate { ModUpdates.Install(one, mods, gameBuild); })) newerMods.RemoveAll(n => n.Folder == one.Folder);
+        }
+        ReloadMods();
     }
 
     async Task SwitchUpdates()
@@ -208,7 +251,7 @@ class MainWindow : Form
         bool on = !Updater.Enabled;
         try { Updater.Enabled = on; }
         catch (Exception e) { Say("The setting could not be saved.\n\n" + e.Message, MessageBoxIcon.Warning); return; }
-        if (on) await LookForUpdate(); else ShowVersion("Update checks are off.");
+        if (on) await LookForUpdate(); else { ShowVersion("Update checks are off."); newerMods.Clear(); ReloadMods(); }
     }
 
     async Task InstallUpdate()
@@ -332,7 +375,7 @@ class MainWindow : Form
         update.Enabled = updateSwitch.Enabled = !busy;
         status.Show(busy ? note : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : soon ? "Steam is starting Dirt Town..." : note ?? "Ready. Dirt Town is closed.", gameRunning && !busy);
         bool wait = (gameRunning || soon) && !loaderWarn;
-        addMod.Enabled = ready && mods.GameFound;
+        addMod.Enabled = updateMods.Enabled = ready && mods.GameFound;
         showMe.Visible = loaderWarn && !busy;
         modStatus.Width = Ui.S(showMe.Visible ? 494 : 632);
         modStatus.Show(busy ? note : wait ? soon ? "Steam is starting Dirt Town..." : "Dirt Town is running. Changes here count the next time it starts." : loaderNote, wait || loaderWarn);
@@ -432,9 +475,9 @@ class MainWindow : Form
     {
         if (how == "health") return new HealthWindow(() => CheckHealth(mods.List()));
         if (how != "crew") return null;
-        var w = new CrewWindow(mods);
+        var w = new CrewWindow(mods, gameBuild);
         var friend = CrewWindow.CrewCodeOf(mods).ToList();
-        friend.Add(new CrewMod { Folder = "big-crew", Name = "Big Crew", Version = "0.1.2" });
+        friend.Add(new CrewMod { Folder = "big-crew", Name = "Big Crew", Version = "0.1.2", Page = "https://github.com/Hoodedarche0/big-crew" });
         w.Paste(CrewCode.Make(friend));
         return w;
     }
@@ -444,7 +487,8 @@ class MainWindow : Form
         if (e.Index < 0 || e.Index >= modItems.Count) return;
         ModInfo m = modItems[e.Index];
         bool broken = !m.CanSwitch && !m.Works;
-        DrawNote(e, Ui.S(48), m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : m.Version == "" ? "Version not given" : "Version " + m.Version, broken ? Ui.Rust : Ui.FadedInk);
+        ModUpdate ready = newerMods.FirstOrDefault(u => u.Folder == m.Folder);
+        DrawNote(e, Ui.S(48), m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (ready == null ? "" : ". " + ready.Release.Version + " is ready"), broken ? Ui.Rust : Ui.FadedInk);
         Ui.Wheel(e.Graphics, e.Bounds.X + Ui.S(28), e.Bounds.Y + e.Bounds.Height / 2f, Ui.S(17), 0, m.Works);
         if (!m.CanSwitch) return;
 
@@ -484,6 +528,10 @@ class MainWindow : Form
         openMods.Enabled = crew.Enabled = mods.GameFound;
         int keep = modList.SelectedIndex, top = modList.TopIndex;
         modItems = found;
+        // One that was updated or removed by hand since is no longer news.
+        newerMods.RemoveAll(u => { ModInfo m = found.FirstOrDefault(x => x.Folder == u.Folder); Version v; return m == null || (Version.TryParse(m.Version, out v) && v >= u.Release.Version); });
+        updateMods.Visible = newerMods.Count > 0;
+        updateMods.Text = newerMods.Count == 1 ? "&Update 1 mod" : "&Update " + newerMods.Count + " mods";
         modList.BeginUpdate();
         modList.Items.Clear();
         foreach (ModInfo m in modItems) modList.Items.Add(m.Name + " " + m.Version + ", " + m.State);

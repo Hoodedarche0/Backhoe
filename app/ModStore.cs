@@ -8,10 +8,11 @@ using Microsoft.Win32;
 
 public class ModInfo
 {
-    public string Folder, Name, Version, State;
+    public string Folder, Name, Version, State, Page = "";   // Page: where it says it comes from
     public bool Works;       // the loader will run it
     public bool CanSwitch;   // it can be turned on or off here
     public bool Nested;      // it is one folder too deep
+    public bool OtherLoader; // it is a real mod, but not for Backhoe
     public List<string> GameBuilds = new List<string>();   // the game versions it says it is for, if it says
 }
 
@@ -65,6 +66,12 @@ public class ModStore
                 m.Works = !File.Exists(mark) && !Directory.Exists(mark);
                 m.CanSwitch = !Directory.Exists(mark);
                 m.State = m.Works ? "On" : "Off";
+                if (KindOf(Path.Combine(dir, folder + ".dll")) == ModKind.Other)
+                {
+                    m.Works = m.CanSwitch = false;
+                    m.OtherLoader = true;
+                    m.State = "Will not load: it was made for another mod loader";
+                }
             }
             else if (File.Exists(Path.Combine(dir, folder, folder + ".dll")))
             {
@@ -78,6 +85,25 @@ public class ModStore
         return list.OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
+    // Reading a mod's DLL takes a moment, and the list is made often.
+    static readonly Dictionary<string, ModKind> kinds = new Dictionary<string, ModKind>();
+    static ModKind KindOf(string dll)
+    {
+        try
+        {
+            var f = new FileInfo(dll);
+            if (f.Length > 64 << 20) return ModKind.Broken;
+            string key = dll + "|" + f.Length + "|" + f.LastWriteTimeUtc.Ticks;
+            ModKind k;
+            lock (kinds) if (kinds.TryGetValue(key, out k)) return k;
+            k = ModZip.Kind(File.ReadAllBytes(dll));
+            lock (kinds) kinds[key] = k;
+            return k;
+        }
+        catch (IOException) { return ModKind.Broken; }
+        catch (UnauthorizedAccessException) { return ModKind.Broken; }
+    }
+
     // The loader skips a mod that has a file named "disabled" in its folder. That file is all this touches.
     public void Switch(ModInfo mod, bool on)
     {
@@ -88,6 +114,14 @@ public class ModStore
         if (!File.Exists(mark)) return;
         File.SetAttributes(mark, FileAttributes.Normal);
         File.Delete(mark);
+    }
+
+    // The loader and the app leave folders that start with _ alone.
+    public void SetAside(ModInfo mod)
+    {
+        ModInfo now = List().FirstOrDefault(m => m.Folder == mod.Folder);
+        if (now == null || !now.OtherLoader) throw new IOException("This mod has changed or is gone. Look at the list again.");
+        Directory.Move(Path.Combine(ModsFolder, now.Folder), Path.Combine(ModsFolder, "_" + now.Folder));
     }
 
     // mods\x\x\x.dll becomes mods\x\x.dll. Anything else that was in the outer folder goes to the Recycle Bin.
@@ -109,7 +143,7 @@ public class ModStore
     public SortedDictionary<string, string> Settings(string folder)
     {
         var found = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var kv in Section(ReadIni(Path.Combine(ModsFolder, folder, "config.ini")), "settings")) found[kv.Key] = kv.Value;
+        foreach (var kv in Section(ReadIni(Path.Combine(ModsFolder, folder, "config.ini")), "settings")) found[kv.Key] = Short(kv.Value);
         return found;
     }
 
@@ -154,16 +188,20 @@ public class ModStore
     // name = Big Crew
     // version = 0.1.1
     // game_build = 8bc760ee0dcf
+    // page = https://github.com/Hoodedarche0/big-crew
     public static void ReadDetails(IEnumerable<string> lines, ModInfo m)
     {
         foreach (var kv in Section(lines, "mod"))
         {
             string key = kv.Key.ToLowerInvariant();
-            if (key == "name") m.Name = kv.Value;
-            if (key == "version") m.Version = kv.Value;
+            if (key == "name") m.Name = Short(kv.Value);
+            if (key == "version") m.Version = Short(kv.Value);
+            if (key == "page") m.Page = kv.Value;
             if (key == "game_build") m.GameBuilds = kv.Value.ToLowerInvariant().Split(',', ' ').Where(b => b != "").ToList();
         }
     }
+
+    static string Short(string s) { return s.Length > 60 ? s.Substring(0, 60).Trim() : s; }
 
     // A small text file's lines. None if it is missing, too big or cannot be read.
     static string[] ReadIni(string file)
@@ -187,7 +225,7 @@ public class ModStore
             if (line.StartsWith("[")) { inside = line.Equals("[" + name + "]", StringComparison.OrdinalIgnoreCase); continue; }
             int eq = line.IndexOf('=');
             if (!inside || eq < 1 || line.StartsWith(";")) continue;
-            string value = new string(line.Substring(eq + 1).Trim().Where(c => !char.IsControl(c)).Take(60).ToArray());
+            string value = new string(line.Substring(eq + 1).Trim().Where(c => !char.IsControl(c)).Take(120).ToArray());
             if (value.Length > 0) yield return new KeyValuePair<string, string>(line.Substring(0, eq).Trim(), value);
         }
     }

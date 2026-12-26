@@ -1,8 +1,9 @@
 // The Backhoe window. Saves tab: back up, restore, delete. Mods tab: what is installed.
 //
 // For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --list-mods <file.txt> | --mod-on <folder> | --mod-off <folder>
-//                         --screenshot <file.png> [mods | busy | starting | update | health | crew] [scale]
-//                         --play | --add-mod <file.zip> <answer.txt> | --crew-code <file.txt> | --compare-code <code.txt> <answer.txt> | --health <answer.txt> [fix]
+//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew] [scale]
+//                         --play | --mod-list <file.txt> | --read-mod-release <file.json> <folder> <version> <owner/repo> <answer.txt> | --update-mods <answer.txt> [folder to get]
+//                         --add-mod <file.zip> <answer.txt> | --crew-code <file.txt> | --compare-code <code.txt> <answer.txt> | --health <answer.txt> [fix]
 //                         --update | --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
 // Exit codes: 0 done, 1 refused or failed.
 using System;
@@ -19,7 +20,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Backhoe Mod Loader")]
 [assembly: AssemblyProduct("Backhoe Mod Loader")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.11.0.0")]
+[assembly: AssemblyVersion("0.12.0.0")]
 
 static class Program
 {
@@ -77,6 +78,39 @@ static class Program
             ModInfo mod = mods.List().FirstOrDefault(m => m.Folder == args[1]);
             if (mod == null) return 1;
             mods.Switch(mod, args[0] == "--mod-on");
+            return 0;
+        }
+        if (args[0] == "--mod-list" && args.Length == 2)
+        {
+            var mods = new ModStore();
+            File.WriteAllText(args[1], CrewCode.List(mods.List(), mods.GameBuild()));
+            return 0;
+        }
+        if (args[0] == "--read-mod-release" && args.Length == 6)
+        {
+            string answer;
+            try
+            {
+                ModUpdate u = ModUpdates.Read(File.ReadAllText(args[1]), args[2], args[2], args[3], args[4]);
+                answer = u == null ? "newest" : u.Release.Version + "|" + u.Release.Url;
+            }
+            catch (Exception e) { answer = "failed: " + e.Message; }
+            File.WriteAllText(args[5], answer);
+            return 0;
+        }
+        if (args[0] == "--update-mods" && args.Length >= 2)
+        {
+            var mods = new ModStore();
+            var said = new List<string>();
+            var found = new List<ModUpdate>();
+            try
+            {
+                if (args.Length > 2) { ModUpdate one = ModUpdates.Find(args[2]); if (one != null) found.Add(one); }
+                else found = ModUpdates.Check(mods.List(), (m, e) => said.Add("failed " + m.Folder + ": " + e.Message));
+                foreach (ModUpdate u in found) { ModUpdates.Install(u, mods, mods.GameBuild()); said.Add("updated " + u.Folder + " to " + u.Release.Version); }
+            }
+            catch (Exception e) { said.Add("failed: " + e.Message); }
+            File.WriteAllLines(args[1], said);
             return 0;
         }
         if (args[0] == "--play") return Launcher.Play() == null ? 0 : 1;

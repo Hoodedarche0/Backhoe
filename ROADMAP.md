@@ -37,6 +37,13 @@
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
 
+## Done in 0.12.0
+
+- [x] Mods can be updated from the app
+- [x] A list of your mods to share, with names, versions and links
+- [x] Get missing or older mods from a friend's crew code, for our own mods only
+- [x] Mods for other loaders are recognised and left out
+
 ## Done in 0.11.0
 
 - [x] A Play button that starts the game through Steam. Confirmed on a real PC, December 25 2026
@@ -73,13 +80,12 @@
 
 ## Later
 
-- [ ] The same update check for mods, which each need a place in `mod.ini` to say where they come from
 - [ ] Ideas from looking at Dirt Town Universal Mod Loader (smallloopworks, Nexus 77), the closest to Backhoe. Ideas only: it has no open source licence, and its page asks for permission. In this order
   - [ ] Safe start: if the game crashed while starting with mods, turn off the mod that was loading, and say which
   - [ ] Change a mod's settings in the app instead of in Notepad
   - Later: an in-game menu, which needs drawing on screen, and starting another loader's version.dll beside ours, which is risky
   - Learn from its comments: an unknown game build and antivirus alarms are what people hit most. Both belong in the health check and the README
-- [ ] Put `game_build` in each mod's `mod.ini` with its next version, so Backhoe can warn before the game starts
+- [ ] Put `game_build` and `page` in each mod's `mod.ini` with its next version, so Backhoe can warn before the game starts
 - [ ] Use the name Backhoe in the mods' own messages and READMEs, with their next versions
 - [ ] Update the mods for new game builds
 

@@ -65,9 +65,12 @@ Dirt Town\
 
 ## Play with friends
 
-Some mods, such as Big Crew, need everyone in the session to have them. Click **Crew code**, then **Copy**, and send the code to your friends. They paste it in the same window and click **Compare** to see which mods are missing, turned off, or different from yours.
+Some mods, such as Big Crew, need everyone in the session to have them. Click **Share my mods**:
 
-A code lists the mods you have on, with their versions and settings. It holds nothing about you or your PC. Reading one never downloads or changes anything.
+- **Copy list** or **Save list** makes a list to read, with the name, version and download page of each mod you have on.
+- **Copy crew code** makes a short code. Friends paste it into the same window and click **Compare** to see which mods are missing, turned off, or different from yours. **Get** then adds missing or older copies of Big Crew, Drill Depth and More Dynamite. Other mods they add themselves.
+
+Neither holds anything about you or your PC. Comparing a code never downloads or changes anything.
 
 ## Health check
 
@@ -79,7 +82,7 @@ Backhoe looks for a newer version when you open it. If there is one, a yellow bu
 
 An update backs up your saves, keeps your mods and settings, and opens Backhoe again when it is done. Close the game first. **Turn off update checks** is at the bottom of the window.
 
-Mods are not updated this way yet.
+**Mods too:** if a mod has a newer version, the **Mods** tab says so. Click **Update** to get it. Your settings are kept. This works for mods that say which GitHub page they come from.
 
 ## Uninstall
 
@@ -105,7 +108,7 @@ Dirt Town can only use one `version.dll`, so two loaders cannot run together. If
 
 1. Copy `mods/_template`. Give the folder and the `.cpp` file your mod's name.
 2. Write your mod. The whole API is one short header, [`sdk/mod_loader.h`](sdk/mod_loader.h): write to the log, read a setting, patch the game in memory, and take over one of its calls.
-3. Put your mod's name and version in `mod.ini`. The app and the log show them. If it only works on some game versions, list them under `game_build`.
+3. Put your mod's name and version in `mod.ini`. The app and the log show them. If it only works on some game versions, list them under `game_build`. To let Backhoe update it, put its GitHub page under `page`, and give each release a tag such as `v1.2.0` and a zip named after the mod's folder.
 4. Run `python build.py`. Your mod is in `dist/mods`.
 
 Every patch lists the bytes it expects to find. The loader applies all of a mod's patches or none, and refuses if the game or another mod does not match.
@@ -136,7 +139,7 @@ Releases are not signed yet. That is planned for later. Until then, Windows warn
 
 Backhoe collects nothing about you, and has no accounts or statistics. Its log and your save backups stay on your PC.
 
-When you open the app, it asks GitHub for the newest version number. No information about you or your PC is added to that request, but GitHub sees your IP address, as any website does ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). You can turn this off at the bottom of the window. The loader inside the game never goes online. Mods are separate programs and can behave differently.
+When you open the app, it asks GitHub for the newest version of Backhoe and of your mods that have a GitHub page. No information about you or your PC is added to that request, but GitHub sees your IP address, as any website does ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). You can turn this off at the bottom of the window. The loader inside the game never goes online. Mods are separate programs and can behave differently.
 
 ## Licence
 

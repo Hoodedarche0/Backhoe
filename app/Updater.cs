@@ -30,11 +30,10 @@ public class Release
 
 public static class Updater
 {
-    const string Latest = "https://api.github.com/repos/Hoodedarche0/Backhoe/releases/latest";
-    const string Downloads = "https://github.com/Hoodedarche0/Backhoe/releases/download/";
+    const string Repo = "Hoodedarche0/Backhoe";
     const string FileName = "BackhoeSetup.exe", Product = "Backhoe Mod Loader", Signer = "SignPath Foundation";
     const string Settings = @"HKEY_CURRENT_USER\Software\Mod Loader for Dirt Town";
-    const string FolderPrefix = "BackhoeUpdate-";
+    public const string FolderPrefix = "BackhoeUpdate-";
     const int MaxInfo = 1 << 20, MaxSetup = 64 << 20;
 
     public static Version Current
@@ -50,16 +49,20 @@ public static class Updater
     }
 
     // The newer version, or null if this one is the newest.
-    public static Release Check()
+    public static Release Check() { return Read(LatestRelease(Repo), Current); }
+    public static Release Read(string json, Version current) { return Read(json, current, Repo, FileName); }
+
+    // What GitHub says about the newest release of a repository, such as "Hoodedarche0/Backhoe".
+    public static string LatestRelease(string repo)
     {
         using (var memory = new MemoryStream())
         {
-            Fetch(Latest, memory, MaxInfo, 10000);
-            return Read(Encoding.UTF8.GetString(memory.ToArray()), Current);
+            Fetch("https://api.github.com/repos/" + repo + "/releases/latest", memory, MaxInfo, 10000);
+            return Encoding.UTF8.GetString(memory.ToArray());
         }
     }
 
-    public static Release Read(string json, Version current)
+    public static Release Read(string json, Version current, string repo, string fileName)
     {
         var info = new JavaScriptSerializer { MaxJsonLength = MaxInfo }.DeserializeObject(json) as Dictionary<string, object>;
         if (info == null) throw new InvalidDataException("GitHub's answer could not be read.");
@@ -70,10 +73,10 @@ public static class Updater
         if (version <= current) return null;
 
         var assets = Get(info, "assets") as IEnumerable;
-        Dictionary<string, object> file = assets == null ? null : assets.OfType<Dictionary<string, object>>().FirstOrDefault(a => FileName.Equals(Get(a, "name") as string));
-        if (file == null) throw new InvalidDataException("The newest release has no installer.");
+        Dictionary<string, object> file = assets == null ? null : assets.OfType<Dictionary<string, object>>().FirstOrDefault(a => fileName.Equals(Get(a, "name") as string, StringComparison.OrdinalIgnoreCase));
+        if (file == null) throw new InvalidDataException("The newest release does not have the file.");
         string url = Get(file, "browser_download_url") as string ?? "";
-        if (url != Downloads + tag.Value + "/" + FileName) throw new InvalidDataException("The download is not where it should be.");
+        if (!url.Equals("https://github.com/" + repo + "/releases/download/" + tag.Value + "/" + fileName, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The download is not where it should be.");
         Match digest = Regex.Match(Get(file, "digest") as string ?? "", @"\Asha256:([0-9a-f]{64})\z");
         if (!digest.Success) throw new InvalidDataException("The download has no checksum.");
         return new Release { Version = version, Url = url, Sha256 = digest.Groups[1].Value };
@@ -99,12 +102,15 @@ public static class Updater
         }
     }
 
+    public static string Sha256Of(Stream content)
+    {
+        using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(content)).Replace("-", "").ToLowerInvariant();
+    }
+
     // What is wrong with a downloaded installer, or null if nothing is.
     public static string Problem(Stream content, string file, string sha256, Version version)
     {
-        string got;
-        using (var sha = SHA256.Create()) got = BitConverter.ToString(sha.ComputeHash(content)).Replace("-", "").ToLowerInvariant();
-        if (got != sha256) return "The file is damaged or was changed on the way.";
+        if (Sha256Of(content) != sha256) return "The file is damaged or was changed on the way.";
         Signature signature = CheckSignature(file);
         if (signature == Signature.Bad) return "The file's signature is not valid.";
         if (signature == Signature.Good)
@@ -129,7 +135,7 @@ public static class Updater
         catch (UnauthorizedAccessException) { }
     }
 
-    static void Fetch(string url, Stream to, int most, int timeout)
+    public static void Fetch(string url, Stream to, int most, int timeout)
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var ask = (HttpWebRequest)WebRequest.Create(url);

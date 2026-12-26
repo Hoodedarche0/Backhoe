@@ -127,54 +127,61 @@ class HealthWindow : NotesWindow
 class CrewWindow : NotesWindow
 {
     readonly ModStore store;
-    readonly TextBox mine, theirs;
+    readonly string build;
+    readonly TextBox theirs;
     readonly Lamp summary = new Lamp();
+    readonly JobButton get;
+    List<CrewLine> lines = new List<CrewLine>();
+    public List<string> Wanted;      // folders of mods to fetch, once this window has closed
 
-    public CrewWindow(ModStore store) : base("Crew code", "Compared with your friend", "Paste a friend's code above, then click Compare.", 620, 640, Ui.R(20, 316, 580, 310))
+    public CrewWindow(ModStore store, string build) : base("Share my mods", "Compared with your friend", "Paste a friend's crew code above, then click Compare.", 620, 640, Ui.R(20, 300, 580, 326))
     {
         this.store = store;
-        Say("Send this code to your friends. It lists the mods you have on, and their settings.", Ui.R(20, 10, 580, 28));
-        mine = Box(Ui.R(20, 40, 430, 52), true);
-        mine.Text = CrewCode.Make(CrewCodeOf(store));
-        mine.AccessibleName = "Your crew code";
-        var copy = new JobButton("&Copy", Look.Yellow) { Bounds = Ui.R(462, 40, 138, 52) };
-        copy.Click += delegate
-        {
-            try { Clipboard.SetText(mine.Text); summary.Show("Copied. Paste it in your chat.", false); }
-            catch (System.Runtime.InteropServices.ExternalException) { summary.Show("Another program is using the clipboard. Try again.", true); }
-        };
-        Say("Got a code from a friend? Paste it here to see what is different.", Ui.R(20, 108, 580, 28));
-        theirs = Box(Ui.R(20, 138, 430, 52), false);
-        theirs.AccessibleName = "A friend's crew code";
-        var compare = new JobButton("C&ompare", Look.Dark) { Bounds = Ui.R(462, 138, 138, 52) };
+        this.build = build;
+        Say("Send your friends the mods you have on:", Ui.R(20, 10, 580, 28));
+        var code = new JobButton("Copy &crew code", Look.Yellow) { Bounds = Ui.R(20, 40, 186, 52) };
+        var list = new JobButton("Copy &list", Look.Dark) { Bounds = Ui.R(217, 40, 186, 52) };
+        var save = new JobButton("&Save list", Look.Dark) { Bounds = Ui.R(414, 40, 186, 52) };
+        code.Click += delegate { Copy(CrewCode.Make(CrewCodeOf(store)), "Crew code copied. Paste it in your chat."); };
+        list.Click += delegate { Copy(CrewCode.List(store.List(), build), "List copied. Paste it in your chat."); };
+        save.Click += delegate { Save(); };
+        Say("The code is for Backhoe to compare. The list has names, versions and links to read.", Ui.R(20, 94, 590, 28));
+        Say("Got a crew code from a friend? Paste it here to see what is different:", Ui.R(20, 136, 580, 28));
+        theirs = new TextBox { Multiline = true, BorderStyle = BorderStyle.FixedSingle, Bounds = Ui.R(20, 166, 430, 52), MaxLength = 13000, BackColor = Ui.Paper, ForeColor = Ui.Ink, Font = Ui.Small, AccessibleName = "A friend's crew code" };
+        theirs.Enter += delegate { BeginInvoke((Action)theirs.SelectAll); };
+        var compare = new JobButton("C&ompare", Look.Dark) { Bounds = Ui.R(462, 166, 138, 52) };
         compare.Click += delegate { Compare(); };
-        summary.Bounds = Ui.R(20, 262, 576, 40);
-        summary.Show("Nothing is downloaded or changed by a code.", false);
-        Say("For co-op, everyone needs mods like Big Crew and More Dynamite.", Ui.R(20, 200, 580, 24));
-        Say("Mods like Drill Depth only matter to the person using them.", Ui.R(20, 224, 580, 24));
-        Controls.AddRange(new Control[] { copy, compare, summary });
+        get = new JobButton("&Get", Look.Yellow) { Bounds = Ui.R(462, 240, 138, 44), Visible = false };
+        get.Click += delegate
+        {
+            Wanted = lines.Where(l => l.Get && ModUpdates.IsKnown(l.Folder)).Select(l => l.Folder).ToList();
+            Close();
+        };
+        summary.Bounds = Ui.R(20, 241, 576, 40);
+        summary.Show("Comparing changes nothing.", false);
+        Controls.AddRange(new Control[] { code, list, save, theirs, compare, get, summary });
         Fill(new Row[0], -1);
     }
 
-    static TextBox NewBox() { return new TextBox { Multiline = true, BorderStyle = BorderStyle.FixedSingle, ScrollBars = ScrollBars.None }; }
-
-    TextBox Box(Rectangle place, bool locked)
+    void Copy(string text, string done)
     {
-        TextBox t = NewBox();
-        t.Bounds = place;
-        t.ReadOnly = locked;
-        t.MaxLength = 13000;
-        t.BackColor = Ui.Paper;
-        t.ForeColor = Ui.Ink;
-        t.Font = Ui.Small;
-        t.Enter += delegate { BeginInvoke((Action)t.SelectAll); };
-        Controls.Add(t);
-        return t;
+        try { Clipboard.SetText(text); summary.Show(done, false); }
+        catch (System.Runtime.InteropServices.ExternalException) { summary.Show("Another program is using the clipboard. Try again.", true); }
+    }
+
+    void Save()
+    {
+        using (var d = new SaveFileDialog { Title = "Save the list of your mods", Filter = "Text (*.txt)|*.txt", FileName = "Dirt Town mods.txt", AddExtension = true })
+        {
+            if (d.ShowDialog(this) != DialogResult.OK) return;
+            try { System.IO.File.WriteAllText(d.FileName, CrewCode.List(store.List(), build)); summary.Show("List saved.", false); }
+            catch (Exception e) { MessageBox.Show(this, "The list could not be saved.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
     }
 
     public static IEnumerable<CrewMod> CrewCodeOf(ModStore store)
     {
-        return store.List().Where(m => m.Works).Select(m => new CrewMod { Folder = m.Folder, Name = m.Name, Version = m.Version, Settings = store.Settings(m.Folder) });
+        return store.List().Where(m => m.Works).Select(m => new CrewMod { Folder = m.Folder, Name = m.Name, Version = m.Version, Page = ModUpdates.PageOf(m), Settings = store.Settings(m.Folder) });
     }
 
     public void Paste(string code) { theirs.Text = code; Compare(); }
@@ -182,15 +189,13 @@ class CrewWindow : NotesWindow
     void Compare()
     {
         List<CrewMod> crew = CrewCode.Read(theirs.Text);
-        if (crew == null)
-        {
-            summary.Show(theirs.Text.Trim() == "" ? "Paste a friend's code first." : "That is not a whole crew code. Copy it again.", true);
-            Fill(new Row[0], -1);
-            return;
-        }
-        List<CrewLine> lines = CrewCode.Compare(crew, store.List(), store.Settings);
-        int bad = lines.Count(l => !l.Good);
-        summary.Show(crew.Count == 0 ? "Your friend has no mods on." : bad == 0 ? "You match. Ready to play together." : bad == 1 ? "One mod is different." : bad + " mods are different.", bad > 0);
+        lines = crew == null ? new List<CrewLine>() : CrewCode.Compare(crew, store.List(), store.Settings);
+        int bad = lines.Count(l => !l.Good), can = lines.Count(l => l.Get && ModUpdates.IsKnown(l.Folder));
+        get.Visible = can > 0;
+        get.Text = can > 1 ? "&Get " + can : "&Get it";
+        summary.Width = Ui.S(can > 0 ? 432 : 576);
+        if (crew == null) summary.Show(theirs.Text.Trim() == "" ? "Paste a friend's code first." : "That is not a whole crew code. Copy it again.", true);
+        else summary.Show(crew.Count == 0 ? "Your friend has no mods on." : bad == 0 ? "You match. Ready to play together." : bad == 1 ? "One mod is different." : bad + " mods are different.", bad > 0);
         Fill(lines.Select(l => new Row { First = l.What, Second = l.Why, Good = l.Good }), -1);
     }
 }
