@@ -75,4 +75,10 @@ Each mod gets its own repository, like Big Crew.
   - Same mod format, and simpler than the crane: the example mods include the game's own articulated hauler
   - Maz Haulers 2.0 on the Workshop already has six trucks. Try it before building, and make what it lacks, such as a rigid quarry truck
   - Find out first: how much loose dirt a bed can carry before the game slows down, above all in co-op
+- [ ] **Paver:** lay asphalt over gravel and dirt roads
+  - The game already has asphalt as a ground material and a roller. The machine is an ordinary vehicle mod
+  - The hard part is laying the asphalt: nothing found so far lets a plain vehicle mod add ground, so it needs a Mod Loader mod too
+  - The new ground has to match for every player and survive saving. Expect everyone in the session to need it
+  - First step: find the game's own call that places ground, and lay one test strip by hand, before any 3D work
+  - Others have done it (PAVER 6908, CZ 580 on Nexus), but for a different loader. Ours and theirs both use `version.dll`, so only one can be installed
 - Rules for vehicle mods: our own models, no real brand names or logos, and no parts from other people's mods unless their licence allows it
