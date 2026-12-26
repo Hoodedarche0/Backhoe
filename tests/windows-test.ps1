@@ -256,7 +256,7 @@ $l = Health 'fix'
 Check 'it can fix the folder' ((Test-Path "$game\mods\nested\nested.dll") -and -not (Test-Path "$game\mods\nested\nested") -and @($l -like 'problem|nested is one*').Count -eq 0)
 Remove-Item "$game\mods\empty-one" -Recurse
 Play | Out-Null
-Check 'it sees that a mod did not start' (@((Health) -like 'problem|nested did not start*Turn it off').Count -eq 1)
+Check 'a damaged mod does not stop the game, and the health check says so' (@((Health) -like 'problem|nested did not start*damaged*Turn it off').Count -eq 1)
 Remove-Item "$game\mods\nested" -Recurse
 Play | Out-Null
 $l = Health

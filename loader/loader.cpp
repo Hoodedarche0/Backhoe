@@ -187,8 +187,18 @@ static void LoadMod(const WCHAR* name) {
         return;
     }
     // A mod may bring its own DLLs or use Windows ones. The current folder and PATH are never searched.
+    // Without this, Windows stops the game with a message box if the file is damaged.
+    DWORD mode = 0;
+    SetThreadErrorMode(SEM_FAILCRITICALERRORS, &mode);
     HMODULE h = LoadLibraryExW(path, 0, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!h) { t << "could not be loaded, Windows error "; Line(t.num(GetLastError(), 10).s); return; }
+    const DWORD error = GetLastError();
+    SetThreadErrorMode(mode, 0);
+    if (!h) {
+        if (error == 193) t << "is damaged or not a 64-bit mod. Download it again.";
+        else { t << "could not be loaded, Windows error "; t.num(error, 10); }
+        Line(t.s);
+        return;
+    }
     typedef int (*InitFn)(const ModLoaderApi*);
     InitFn init = (InitFn)(void*)GetProcAddress(h, "ModLoaderInit");
     if (!init) { Line((t << "is not a mod for this loader (no ModLoaderInit)").s); return; }
