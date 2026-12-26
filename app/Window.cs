@@ -110,7 +110,7 @@ class MainWindow : Form
         showMe = new JobButton("Show me", Look.Yellow) { Bounds = Ui.R(526, 0, 130, 42), Visible = false };
         modStatus.Bounds = Ui.R(24, 0, 632, 40);
         addMod.Click += async delegate { await PickMods(); };
-        updateMods = new JobButton("", Look.Yellow) { Bounds = Ui.R(432, 5, 190, 34), Visible = false };
+        updateMods = new JobButton("", Look.Yellow) { Bounds = Ui.R(432, 2, 190, 32), Visible = false };
         updateMods.Click += async delegate { await UpdateMods(newerMods.ToList(), "Update"); };
         remove = new JobButton("&Remove the selected mod", Look.Quiet) { Bounds = Ui.R(240, 408, 200, 32), TextAlign = ContentAlignment.MiddleCenter };
         remove.Click += async delegate { await RemoveSelected(); };
