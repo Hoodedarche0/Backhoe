@@ -16,6 +16,10 @@ Windows may say **"Windows protected your PC"** because the installer is not cod
 
 There is no admin prompt. The loader installs for your Windows account only.
 
+## Play
+
+Open Backhoe and click **Play**. It starts the game through Steam, so cloud saves and joining friends work as always. Starting it from Steam yourself works just as well: your mods run either way.
+
 ## Back up and restore saves
 
 Close the game, open **Backhoe Mod Loader** from the desktop or Start menu, and use the **Saves** tab.

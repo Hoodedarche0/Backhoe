@@ -24,13 +24,14 @@ class MainWindow : Form
     readonly Lamp status = new Lamp(), modStatus = new Lamp();
     readonly Notes backups, installed;
     readonly ListBox list, modList;
-    readonly JobButton backUp, restore, delete, openMods, addMod, crew, health, showMe, update, updateSwitch;
+    readonly JobButton backUp, restore, delete, openMods, addMod, crew, health, showMe, play, update, updateSwitch;
     readonly Label versionLine;
     Release newer;
     readonly Timer watch = new Timer(), roll = new Timer();
     List<Backup> items = new List<Backup>();
     List<ModInfo> modItems = new List<ModInfo>();
     bool busy, gameRunning;
+    DateTime starting = DateTime.MinValue;     // Steam was asked to start the game, and it is not up yet
     string note, loaderNote = "";
     bool loaderWarn;
     float wheelAt = -20;
@@ -74,6 +75,16 @@ class MainWindow : Form
         savesTab.CheckedChanged += delegate { ShowPage(); };
         belt.Controls.Add(savesTab);
         belt.Controls.Add(modsTab);
+
+        // ---- play, beside the belt so both tabs have it
+        play = new JobButton("&Play", Look.Yellow) { Bounds = Ui.R(520, 130, 136, 49) };
+        play.Click += delegate
+        {
+            string problem = Launcher.Play();
+            if (problem != null) { Say(problem, MessageBoxIcon.Warning); return; }
+            starting = DateTime.UtcNow;
+            UpdateState();
+        };
 
         // ---- saves
         backUp = new JobButton("&Back up my saves now", Look.Yellow) { Bounds = Ui.R(24, 48, 632, 54) };
@@ -141,7 +152,7 @@ class MainWindow : Form
             catch (UnauthorizedAccessException) { }
         };
         if (!fixedScale) Shown += async delegate { if (Updater.Enabled) await LookForUpdate(); };
-        Controls.AddRange(new Control[] { belt, savesPage, modsPage, update, versionLine, updateSwitch });
+        Controls.AddRange(new Control[] { belt, play, savesPage, modsPage, update, versionLine, updateSwitch });
 
         FormClosing += delegate(object o, FormClosingEventArgs e)
         {
@@ -166,6 +177,7 @@ class MainWindow : Form
     public void Pose(string how)
     {
         if (how == "mods") modsTab.Checked = true;
+        if (how == "starting") { starting = DateTime.UtcNow; UpdateState(); }
         if (how == "update") { newer = new Release { Version = new Version(1, 0, 0) }; ShowVersion(""); }
         if (how == "busy") { busy = true; note = "Backing up your saves..."; wheelAt = 120; UpdateState(); Refresh(); }
     }
@@ -306,18 +318,24 @@ class MainWindow : Form
     void UpdateState()
     {
         gameRunning = SaveStore.GameIsRunning();
-        bool ready = !busy && !gameRunning;
+        // Steam can take a while, and may ask about cloud saves first. Until the game is up or this gives
+        // up waiting, saves and mods are left alone as if it were running.
+        if (gameRunning || (DateTime.UtcNow - starting).TotalSeconds > 60) starting = DateTime.MinValue;
+        bool soon = starting != DateTime.MinValue;
+        play.Text = gameRunning ? "Running" : soon ? "Starting" : "&Play";
+        play.Enabled = !busy && !gameRunning && !soon && mods.GameFound;
+        bool ready = !busy && !gameRunning && !soon;
         backUp.Enabled = ready;
         restore.Enabled = ready && list.SelectedIndex >= 0;
         delete.Enabled = !busy && list.SelectedIndex >= 0;    // safe while the game runs: it never reads backups
         list.Enabled = !busy;
         update.Enabled = updateSwitch.Enabled = !busy;
-        status.Show(busy ? note : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : note ?? "Ready. Dirt Town is closed.", gameRunning && !busy);
-        bool wait = gameRunning && !loaderWarn;
-        addMod.Enabled = !busy && mods.GameFound;
+        status.Show(busy ? note : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : soon ? "Steam is starting Dirt Town..." : note ?? "Ready. Dirt Town is closed.", gameRunning && !busy);
+        bool wait = (gameRunning || soon) && !loaderWarn;
+        addMod.Enabled = ready && mods.GameFound;
         showMe.Visible = loaderWarn && !busy;
         modStatus.Width = Ui.S(showMe.Visible ? 494 : 632);
-        modStatus.Show(busy ? note : wait ? "Dirt Town is running. Changes here count the next time it starts." : loaderNote, wait || loaderWarn);
+        modStatus.Show(busy ? note : wait ? soon ? "Steam is starting Dirt Town..." : "Dirt Town is running. Changes here count the next time it starts." : loaderNote, wait || loaderWarn);
     }
 
     void DrawBackup(object sender, DrawItemEventArgs e)
@@ -372,6 +390,7 @@ class MainWindow : Form
     async Task AddMods(string[] files)
     {
         if (busy || !mods.GameFound) return;
+        if (gameRunning || starting != DateTime.MinValue) { Say("Dirt Town is running. Close the game, then add the mod.", MessageBoxIcon.Information); return; }
         foreach (string file in files)
         {
             string zip = file;
@@ -463,7 +482,6 @@ class MainWindow : Form
         HealthItem first = problem != null ? null : CheckHealth(found).FirstOrDefault(i => !i.Good);
         if (first != null) { loaderNote = first.Text; loaderWarn = true; }
         openMods.Enabled = crew.Enabled = mods.GameFound;
-        addMod.Enabled = mods.GameFound && !busy;
         int keep = modList.SelectedIndex, top = modList.TopIndex;
         modItems = found;
         modList.BeginUpdate();

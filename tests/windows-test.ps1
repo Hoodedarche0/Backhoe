@@ -243,6 +243,21 @@ Check 'if one mod cannot be replaced, none are' ((Add) -like 'refused*')
 $held.Close()
 Check 'and none of that changed anything' ((ModsNow) -eq $list -and (Get-FileHash "$game\mods\test-mod\test-mod.dll").Hash -eq $before -and -not (Test-Path "$game\evil.txt") -and -not (Test-Path "$game\mods\evil.txt"))
 
+# ---- Play. A stand-in for Steam writes down what it was asked to open.
+$steam = 'HKCU:\Software\Classes\steam'
+if (Test-Path 'Registry::HKEY_CLASSES_ROOT\steam') { throw 'Steam is on this PC. Run this test on a clean machine.' }
+Check 'without Steam, Play says so' ((Run $app '--play') -eq 1)
+$asked = Join-Path $env:TEMP 'asked.txt'
+Remove-Item $asked -ErrorAction SilentlyContinue
+New-Item "$steam\shell\open\command" -Force | Out-Null
+Set-ItemProperty $steam 'URL Protocol' ''
+Set-ItemProperty "$steam\shell\open\command" '(default)' "`"$env:WINDIR\System32\cmd.exe`" /c echo %1> `"$asked`""
+Check 'Play asks Steam' ((Run $app '--play') -eq 0)
+for ($i = 0; $i -lt 40 -and -not (Test-Path $asked); $i++) { Start-Sleep -Milliseconds 250 }
+Start-Sleep 1
+Check 'for Dirt Town' ((Get-Content $asked -Raw).Trim() -match '^steam://rungameid/5275590/?$')
+Remove-Item $steam -Recurse
+
 # ---- Health check
 function Health($fix = '') { Run $app "--health `"$answer`" $fix" | Out-Null; $l = Get-Content $answer; $l | ForEach-Object { Write-Host "    $_" }; return $l }
 Play | Out-Null
@@ -367,7 +382,7 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'busy', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5') {
+foreach ($tab in 'saves', 'mods', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"
