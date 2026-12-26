@@ -209,9 +209,10 @@ class CrewWindow : NotesWindow
         get.Visible = can > 0;
         get.Text = can > 1 ? "&Get " + can : "&Get it";
         int settings = lines.Sum(l => l.Different);
-        match.Visible = lines.Any(l => l.Change.Count > 0);
+        bool copy = lines.Any(l => l.Change.Count > 0);
+        match.Visible = copy;
         match.Left = Ui.S(can > 0 ? 252 : 400);
-        summary.Width = Ui.S(can > 0 && match.Visible ? 222 : match.Visible ? 370 : can > 0 ? 432 : 576);
+        summary.Width = Ui.S(can > 0 && copy ? 222 : copy ? 370 : can > 0 ? 432 : 576);
         if (crew == null) summary.Show(theirs.Text.Trim() == "" ? "Paste a friend's code first." : "That is not a whole crew code. Copy it again.", true);
         else summary.Show(crew.Count == 0 ? "Your friend has no mods on." : bad == 0 && settings > 0 ? settings == 1 ? "Same mods. One setting differs." : "Same mods. " + settings + " settings differ." : bad == 0 ? "You match. Ready to play together." : bad == 1 ? "One mod is different." : bad + " mods are different.", bad > 0);
         Fill(lines.Select(l => new Row { First = l.What, Second = l.Why, Good = l.Good }), -1);
@@ -260,7 +261,7 @@ class PresetWindow : NotesWindow
     string Describe(Preset p)
     {
         PresetPlan plan = presets.Plan(p.Mods);
-        return (plan.Nothing && plan.Missing.Count == 0 ? "In use now. " : "") + (p.Mods.Count == 0 ? "No mods" : string.Join(", ", p.Mods.Select(m => m.Name))) +
+        return (plan.Nothing && plan.Missing.Count == 0 ? "In use now. " : "") + (p.Mods.Count == 0 ? "No mods" : string.Join(", ", p.Mods.Select(presets.Say))) +
                (plan.Missing.Count > 0 ? ". Not installed: " + string.Join(", ", plan.Missing) : "");
     }
 

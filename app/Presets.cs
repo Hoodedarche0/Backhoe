@@ -83,6 +83,18 @@ public class PresetStore
         Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(FileOf(name), Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
     }
 
+    // "More Dynamite (Charges at once 24)"
+    public string Say(CrewMod m)
+    {
+        if (m.Settings.Count == 0) return m.Name;
+        List<Setting> mine = mods.Settings(m.Folder);
+        return m.Name + " (" + string.Join(", ", m.Settings.Select(s =>
+        {
+            Setting known = mine.FirstOrDefault(x => x.Key.Equals(s.Key, StringComparison.OrdinalIgnoreCase));
+            return known == null ? s.Key + " " + s.Value : known.Label + " " + known.Show(s.Value);
+        })) + ")";
+    }
+
     public PresetPlan Plan(List<CrewMod> wanted)
     {
         var p = new PresetPlan();
