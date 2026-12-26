@@ -33,7 +33,9 @@ Each mod gets its own repository, like Big Crew.
   - Build `8bc760ee0dcf` still works the depth out: its log text includes "bore %d drilled on to %.2f m". So the number should be readable, and only the display is missing.
   - Settled from a launch-week screenshot (All Things How, quartz pillars guide): it was in the game's own black DRILL panel at the bottom left. First row: a green DRILL badge, then "drilling 1.50 m", then "LMB drill". Second row: SWAP, rock anchor, "Tab swap"
   - Counts up to 1.50 m and stays there while drilling
-  - Plan: put the number back into that panel's own text, so the loader does not need to draw anything
+  - Seen in the running game, build `8bc760ee0dcf`: the whole DRILL panel is gone, both with the drill in hand and while drilling. The bottom right now has a small controls card instead: "Drill a hole LMB", "Swap to Tab", "Minimize F1". No depth anywhere
+  - Plan A: fill in the drill's caption, which is blank while drilling, so the number shows wherever the game puts captions. Check first where that is
+  - Plan B, to look like the old panel: add drawing to the loader and draw a small DRILL panel at the bottom left
   - Lead, build `8bc760ee0dcf`, from reading the code and not yet tested in the game:
     - `0xd36710` makes the drill's caption ("drill in hand ...") as a std::string. It returns an empty one when the byte at walker `+0x1b50` is 1 to 3, which looks like "drilling now"
     - It is called from one place, `0x128b5e9`. A mod can take over that call and fill in the empty caption
