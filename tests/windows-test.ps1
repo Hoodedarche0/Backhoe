@@ -270,21 +270,21 @@ Move-Item "$game\version.away" "$game\version.dll"
 
 # ---- Crew codes
 $code = Join-Path $env:TEMP 'code.txt'
-function Compare { Run $app "--compare-code `"$code`" `"$answer`"" | Out-Null; $l = Get-Content $answer; $l | ForEach-Object { Write-Host "    $_" }; return $l }
+function CompareCode { Run $app "--compare-code `"$code`" `"$answer`"" | Out-Null; $l = Get-Content $answer; $l | ForEach-Object { Write-Host "    $_" }; return $l }
 Check 'a crew code can be made' ((Run $app "--crew-code `"$code`"") -eq 0 -and (Get-Content $code -Raw) -match '\ABACKHOE1-[A-Za-z0-9_-]+\z')
 $text = Get-Content $code -Raw
 Write-Host "    $text"
-Check 'the same mods match' (@((Compare) -like 'ok|Test Mod 1.3.0|The same here.').Count -eq 1)
+Check 'the same mods match' (@((CompareCode) -like 'ok|Test Mod 1.3.0|The same here.').Count -eq 1)
 Set-Content $code ("  " + $text.Insert(20, "`r`n") + "`r`n")
-Check 'a code broken over lines still works' (@((Compare) -like 'ok|Test Mod*').Count -eq 1)
+Check 'a code broken over lines still works' (@((CompareCode) -like 'ok|Test Mod*').Count -eq 1)
 Set-Content "$game\mods\test-mod\config.ini" "[settings]`r`nlimit = 4"
-Check 'it shows a setting that is different' (@((Compare) -like 'ok|Test Mod*limit is 3 for them, 4 here*').Count -eq 1)
+Check 'it shows a setting that is different' (@((CompareCode) -like 'ok|Test Mod*limit is 3 for them, 4 here*').Count -eq 1)
 Set-Content "$game\mods\test-mod\mod.ini" ($ini -replace '1.3.0', '1.10.0')
-Check 'it shows a version that is different' (@((Compare) -like 'different|Test Mod 1.3.0|You have 1.10.0, which is newer.*').Count -eq 1)
+Check 'it shows a version that is different' (@((CompareCode) -like 'different|Test Mod 1.3.0|You have 1.10.0, which is newer.*').Count -eq 1)
 Set-Content "$game\mods\test-mod\disabled" ''
-Check 'it shows a mod that is off here' (@((Compare) -like 'different|*turned off here*').Count -eq 1)
+Check 'it shows a mod that is off here' (@((CompareCode) -like 'different|*turned off here*').Count -eq 1)
 Move-Item "$game\mods\test-mod" "$game\test-mod-away"
-Check 'it shows a mod that is missing here' (@((Compare) -like 'different|*do not have it*').Count -eq 1)
+Check 'it shows a mod that is missing here' (@((CompareCode) -like 'different|*do not have it*').Count -eq 1)
 Move-Item "$game\test-mod-away" "$game\mods\test-mod"
 foreach ($broken in $text.Substring(0, $text.Length - 6), 'BACKHOE1-', 'BACKHOE1-!!!!', 'hello', '', ('BACKHOE1-' + ('A' * 20000))) {
     Set-Content $code $broken
