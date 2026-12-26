@@ -141,7 +141,15 @@ Each mod gets its own repository, like Big Crew.
 
 **Next mod ideas**, after checking what others have made and what the developers plan (snow next, then forestry, roads, mining, racing and mud)
 
-- [ ] Support for mods made for veilednet's Dirt Town Mod Loader (MIT licence). Find out what is realistic first
+- [ ] **Support for mods made for veilednet's Dirt Town Mod Loader** (MIT licence), by starting it, unchanged, as a part of Backhoe
+  - [x] Trial on Windows with the stand-in game, December 26 2026, on the branch `trial-other-loader`: official 4.1.5 and Backhoe start together, six starts in a row, and a mod can reach its interface through ours
+  - [x] In build `8bc760ee0dcf` its main changes to the game and those of our three mods are in different places
+  - [ ] Its code mods in the real game. They cannot run in the stand-in game
+  - [ ] It counts our mods as its own, and after a game update would tell people they are off. Make it skip them
+  - [ ] Its F10 machine spawner is on by default. Leave it off unless someone wants it
+  - [ ] Safe start has to cover it and its mods too
+  - [ ] In the app: get it, update it, and switch, remove and add its mods. It uses `mod.toml`, zips in the mods folder, and a `_` in front of a folder to turn one off
+  - [ ] Include its licence and credit it
 - [ ] Blast timing: a set delay between charges, in More Dynamite
 - [ ] Shift report: tonnes, earnings and trip times, shown in Backhoe after playing
 - [ ] Contract board: new jobs in the game's own job format
