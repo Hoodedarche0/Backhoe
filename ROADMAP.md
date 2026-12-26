@@ -6,6 +6,9 @@
 - [x] Solo: play a world with the mods on, save and reload
 - [ ] Two players, with the guest not using the mod
 - [x] A fifth player joined, December 25 2026, and the game ran smoothly
+  - From the host's debug dump, about 45 seconds after the fifth joined: 141 frames a second, 2.7 ms of the 16.7 ms a game step may take, no packets lost, 100 to 107 ms ping, and direct links between all guests
+  - Host upload: 130 KB/s on average, about 1.1 MB/s for a few seconds as someone joins
+- [ ] Five players for a longer session, with digging, leaving and rejoining, then loading the save
 - [ ] Six to eight players
 - [ ] Restore a real save and see how Steam Cloud reacts
 - [ ] Move the repositories to an account that is not tied to the owner, if wanted
@@ -45,6 +48,7 @@
   - No connection, or GitHub not answering, must never get in the way. A setting turns the check off
   - Update SECURITY.md, which now says nothing goes online. The loader inside the game stays offline
   - Release pages are needed first: publishing one has not worked from the current setup yet
+- [ ] Leave the game's `dumps` and `log` folders out of save backups. They are not saves, they add up, and dumps hold the Steam account number
 - [ ] Update the mods for new game builds
 
 ## Mod ideas
