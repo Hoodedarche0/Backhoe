@@ -86,6 +86,9 @@
 
 - [ ] Ideas from looking at Dirt Town Universal Mod Loader (smallloopworks, Nexus 77), the closest to Backhoe. Ideas only: it has no open source licence, and its page asks for permission. In this order
   - [ ] Safe start: if the game crashed while starting with mods, turn off the mod that was loading, and say which
+  - [ ] Presets: save which mods are on, with their settings, and switch between them. For example, one for solo and one for the crew
+  - [ ] Put settings in the crew code, so Compare also shows a different setting
+  - [ ] Steam Deck and Linux: the loader may work through Proton with a launch option, but the app is made for Windows. Only if someone needs it
   - Later: an in-game menu, which needs drawing on screen, and starting another loader's version.dll beside ours, which is risky
   - Learn from its comments: an unknown game build and antivirus alarms are what people hit most. Both belong in the health check and the README
 - [ ] Put `page` in Drill Depth's `mod.ini` with its next version
