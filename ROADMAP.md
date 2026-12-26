@@ -33,4 +33,6 @@ Each mod gets its own repository, like Big Crew.
   - Build `8bc760ee0dcf` still works the depth out: its log text includes "bore %d drilled on to %.2f m". So the number should be readable, and only the display is missing.
   - The loader has no way to draw on screen yet. Either find the game's own readout and turn it back on, or add drawing to the loader first.
   - What it did: while drilling, a number showed the current depth and counted up until the hole reached 1.5 m
-  - Still wanted: footage from before December 10, to match its place, size and wording
+  - Where: floating right at the side of the drill, like a small display screen, but not part of the drill's model. It stayed up after reaching 1.5 m
+  - So it needs text placed in the 3D world at the drill, not a caption at the edge of the screen. First look at how the game draws its own in-world labels
+  - Still wanted: footage from before December 10, for size, colour and wording
