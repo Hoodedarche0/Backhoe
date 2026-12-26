@@ -293,7 +293,7 @@ class MainWindow : Form
         if (e.Index < 0 || e.Index >= modItems.Count) return;
         ModInfo m = modItems[e.Index];
         bool broken = !m.CanSwitch && !m.Works;
-        DrawNote(e, Ui.S(48), m.CanSwitch ? Ui.S(88) : 0, m.Name, (m.Version == "" ? "Version not given" : "Version " + m.Version) + (broken ? ". " + m.State : ""), broken ? Ui.Rust : Ui.FadedInk);
+        DrawNote(e, Ui.S(48), m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : m.Version == "" ? "Version not given" : "Version " + m.Version, broken ? Ui.Rust : Ui.FadedInk);
         Ui.Wheel(e.Graphics, e.Bounds.X + Ui.S(28), e.Bounds.Y + e.Bounds.Height / 2f, Ui.S(17), 0, m.Works);
         if (!m.CanSwitch) return;
 

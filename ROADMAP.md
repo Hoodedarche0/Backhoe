@@ -18,6 +18,11 @@
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
 
+## Done in 0.8.0
+
+- [x] A switch for each mod in the Mods tab
+- [x] New look: job site picture, tool belt tabs, paper job notes, rolling wheel while it works
+
 ## Done in 0.7.0
 
 - [x] Mods can take over a game call safely (HookCall)
@@ -31,11 +36,14 @@
 
 ## Later
 
-- [ ] **On and off button for each mod** in the Mods tab
-  - Adds or removes the `disabled` file the loader already looks for, so the loader itself does not change
-  - Say that it takes effect the next time the game starts, and show that clearly if the game is running
-  - Only for mods that can load. A broken one keeps its explanation instead
-- [ ] Refine the app window
+- [ ] **Tell people about updates, and install them from the app**
+  - When the app opens, not the game: look for a newer version, show "Version X is ready", and update only if the person says yes. One click downloads the installer and runs it, which also backs up saves
+  - Later the same for mods, which each need a place in `mod.ini` to say where they come from
+  - Has to wait until the repositories are public. People cannot see releases of a private one
+  - Safety first, because it runs a downloaded program: only from this repository over HTTPS, and only if its signature or checksum is right. Best done after code signing
+  - No connection, or GitHub not answering, must never get in the way. A setting turns the check off
+  - Update SECURITY.md, which now says nothing goes online. The loader inside the game stays offline
+  - Release pages are needed first: publishing one has not worked from the current setup yet
 - [ ] Update the mods for new game builds
 
 ## Mod ideas

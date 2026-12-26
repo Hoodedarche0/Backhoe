@@ -52,9 +52,9 @@ Dirt Town\
       config.ini       <- its settings, if it has any
 ```
 
-The **Mods** tab of the app lists every mod with its version, says whether it is on, and explains what is wrong if it will not load. **Open the mods folder** takes you there.
+The **Mods** tab of the app lists every mod with its version, has a switch for each, and explains what is wrong if it will not load. **Open the mods folder** takes you there.
 
-To turn a mod off, put an empty file named `disabled` in its folder.
+Flip the switch next to a mod to turn it on or off. It counts from the next time the game starts. The switch adds or removes an empty file named `disabled` in the mod's folder, which you can also do by hand.
 
 Mods are programs with full access to your files. Only install ones you trust, and do not run the game as administrator. See [SECURITY.md](SECURITY.md).
 
