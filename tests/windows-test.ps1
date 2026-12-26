@@ -370,18 +370,24 @@ Check 'nor one without a checksum' ((ModRelease '1.0.0' 'someone/big-crew' $good
 Check 'nor another file' ((ModRelease '1.0.0' 'someone/big-crew' $good "sha256:$hash" 'other.zip') -like 'failed*')
 
 # For real, from GitHub. Build machines share an address, so GitHub sometimes says no: that is not our fault.
-Run $app "--update-mods `"$answer`"" | Out-Null
-$said = Get-Content $answer -Raw
-Write-Host "    $said"
-if ($said -like '*403*' -or $said -like '*429*') { Write-Host 'ok: SKIPPED, GitHub is busy' }
-else {
-    Check 'an old mod is updated from its own page' ($said -like '*updated more-dynamite to*' -and (Get-Content "$game\mods\more-dynamite\mod.ini" -Raw) -notlike '*0.0.1*')
+function Real($folder, $what, $ok) {
+    Run $app "--update-mods `"$answer`" $folder" | Out-Null
+    $said = Get-Content $answer -Raw
+    Write-Host "    $said"
+    if ($said -like '*(403)*' -or $said -like '*(429)*') { Write-Host "ok: SKIPPED, GitHub is busy: $what" } else { Check $what (& $ok $said) }
 }
-Run $app "--update-mods `"$answer`" big-crew" | Out-Null
-$said = Get-Content $answer -Raw
-Write-Host "    $said"
-if ($said -like '*403*' -or $said -like '*429*') { Write-Host 'ok: SKIPPED, GitHub is busy' }
-else { Check 'a missing mod can be fetched' ($said -like '*updated big-crew to*' -and (Test-Path "$game\mods\big-crew\big-crew.dll")) }
+$mine = "$game\mods\more-dynamite"
+$before = (Get-FileHash "$mine\more-dynamite.dll").Hash
+Real '' 'a mod for another version of the game does not replace the one you have' { param($a) $a -like '*for another version of the game*' -and (Get-FileHash "$mine\more-dynamite.dll").Hash -eq $before }
+# Give the stand-in game the version the real mods are for.
+$exe = [IO.File]::ReadAllBytes("$game\dirttown.exe")
+$at = [Text.Encoding]::GetEncoding(28591).GetString($exe).IndexOf('0123456789ab')
+$real = $exe.Clone(); [Text.Encoding]::ASCII.GetBytes('8bc760ee0dcf').CopyTo($real, $at)
+[IO.File]::WriteAllBytes("$game\dirttown.exe", $real)
+Set-Content "$mine\config.ini" "[settings]`r`nmax_charges = 24"
+Real '' 'an old mod is updated from its own page' { param($a) $a -like '*updated more-dynamite to*' -and (Get-FileHash "$mine\more-dynamite.dll").Hash -ne $before -and (Get-Content "$mine\config.ini" -Raw) -like '*max_charges = 24*' }
+Real 'big-crew' 'a missing mod can be fetched' { param($a) $a -like '*updated big-crew to*' -and (Test-Path "$game\mods\big-crew\big-crew.dll") }
+[IO.File]::WriteAllBytes("$game\dirttown.exe", $exe)
 Check 'and nothing is left over' (@(Get-ChildItem "$game\mods" -Force -Filter '.*').Count -eq 0 -and @(Get-ChildItem $env:TEMP -Directory -Filter 'BackhoeUpdate-*').Count -eq 0)
 foreach ($m in 'more-dynamite', 'big-crew') { if (Test-Path "$game\mods\$m") { Remove-Item "$game\mods\$m" -Recurse } }
 
