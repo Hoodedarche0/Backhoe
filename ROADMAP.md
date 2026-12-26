@@ -64,14 +64,15 @@
 ## Later
 
 - [ ] The same update check for mods, which each need a place in `mod.ini` to say where they come from
-- [ ] Ideas from looking at the other Dirt Town mod loader (keemm4, Nexus 87). Ideas only: our own code, in this order
-  - [ ] Safe start: if the game crashed while starting with mods, turn off the mod that was loading, and say which in the app
+- [ ] Ideas from looking at Dirt Town Universal Mod Loader (smallloopworks, Nexus 77), the closest to Backhoe. Ideas only: it has no open source licence, and its page asks for permission. In this order
   - [ ] Add a mod from its zip: a button, or drop the zip on the window. No unzipping by hand
-  - [ ] Say in the Mods tab when a mod is for another game build, before starting the game
-  - [ ] A short note in the game that Backhoe is running and how many mods are on. Needs drawing on screen, like the old drill panel
+  - [ ] Crew code: a short code for the mods and settings that are on. A friend pastes it, and Backhoe shows what is missing or different. The code never downloads or runs anything by itself
+  - [ ] Health check: one line that says all is well, or what is wrong and a button that fixes it. Covers the loader, the game build, and mods made for another build
+  - [ ] Safe start: if the game crashed while starting with mods, turn off the mod that was loading, and say which
+  - [ ] A play button that starts the game through Steam
   - [ ] Change a mod's settings in the app instead of in Notepad
-  - [ ] A crash line in the log, with the mod it happened in if that is known
-  - Not planned: loading machines and maps, which the game does itself through the Workshop, and a spawner, which changes the game's money and delivery rules
+  - Later: an in-game menu, which needs drawing on screen, and starting another loader's version.dll beside ours, which is risky
+  - Learn from its comments: an unknown game build and antivirus alarms are what people hit most. Both belong in the health check and the README
 - [ ] Use the name Backhoe in the mods' own messages and READMEs, with their next versions
 - [ ] Update the mods for new game builds
 
