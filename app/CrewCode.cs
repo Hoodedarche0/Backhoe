@@ -58,7 +58,7 @@ public static class CrewCode
         try
         {
             byte[] all = Convert.FromBase64String(b + new string('=', (4 - b.Length % 4) % 4));
-            if (all.Length < 5) return null;
+            if (all.Length < 4) return null;      // no mods at all packs to nothing
             using (var d = new DeflateStream(new MemoryStream(all, 4, all.Length - 4), CompressionMode.Decompress))
             using (var plain = new MemoryStream())
             {
