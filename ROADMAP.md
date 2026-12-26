@@ -31,9 +31,6 @@ Each mod gets its own repository, like Big Crew.
 
 - [ ] **Drill depth readout:** bring back the drill's distance indicator, which the December 10 update removed
   - Build `8bc760ee0dcf` still works the depth out: its log text includes "bore %d drilled on to %.2f m". So the number should be readable, and only the display is missing.
-  - The loader has no way to draw on screen yet. Either find the game's own readout and turn it back on, or add drawing to the loader first.
-  - What it did: while drilling, a number showed the current depth and counted up until the hole reached 1.5 m
-  - Where: floating right at the side of the drill, like a small display screen, but not part of the drill's model. It stayed up after reaching 1.5 m
-  - So it needs text placed in the 3D world at the drill, not a caption at the edge of the screen. First look at how the game draws its own in-world labels
-  - Two guides from launch week describe a panel reading "drilling 0.83 m" up to "drilling 1.50 m", one of them placing it at the bottom left. The owner remembers it beside the drill. Footage should settle which
-  - Still wanted: footage from before December 10, for size, colour and wording
+  - Settled from a launch-week screenshot (All Things How, quartz pillars guide): it was in the game's own black DRILL panel at the bottom left. First row: a green DRILL badge, then "drilling 1.50 m", then "LMB drill". Second row: SWAP, rock anchor, "Tab swap"
+  - Counts up to 1.50 m and stays there while drilling
+  - Plan: put the number back into that panel's own text, so the loader does not need to draw anything
