@@ -88,7 +88,7 @@ public static class ModSettings
         foreach (string raw in Lines(Path.Combine(folder, "config.ini")))
         {
             string line = raw.Trim();
-            if (line.StartsWith("[")) { inside = IsSettings(line); continue; }
+            if (line == "" || line.StartsWith("[")) { above.Clear(); if (line != "") inside = IsSettings(line); continue; }
             if (line.StartsWith(";")) { above.Add(Clean(line.TrimStart(';'), 200)); continue; }
             int eq = line.IndexOf('=');
             if (!inside || eq < 1) continue;
