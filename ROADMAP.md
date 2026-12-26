@@ -90,10 +90,10 @@ Each mod gets its own repository, like Big Crew.
   - [ ] See it in the running game: does it show, and where
   - [x] Put it in its own private repository
   - [ ] Alternate, for later: bring back the look of the old black DRILL panel at the bottom left. The loader has to learn to draw on screen first, which other mods could use too
-- [ ] **More Dynamite 0.1.0:** 12 loaded charges at once instead of 3, or any number from 3 to 99. Built, and right against the game file
+- [ ] **More Dynamite 0.1.1:** 12 loaded charges at once instead of 3, or any number from 3 to 99. Built, and right against the game file
   - The limit is per player. Everyone needs the mod, because each game refuses the others' charges over its own limit. Players may use different numbers
   - [ ] Try it in the running game: alone with 6 and 12, then in co-op, and see how a big blast runs
-  - [ ] Put it in its own private repository
+  - [x] Public since December 25 2026
 - [ ] **Rescue crane:** lift, carry and right stuck machines
   - The game loads vehicle mods itself, and joining a session downloads the host's. This needs no Mod Loader
   - The parts exist in the game's mod format: hinges, sliders, rams, a winch with a remote, tow rings. Moving parts are described in text files and scripts, not hand animated
