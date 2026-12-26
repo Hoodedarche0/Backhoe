@@ -35,4 +35,5 @@ Each mod gets its own repository, like Big Crew.
   - What it did: while drilling, a number showed the current depth and counted up until the hole reached 1.5 m
   - Where: floating right at the side of the drill, like a small display screen, but not part of the drill's model. It stayed up after reaching 1.5 m
   - So it needs text placed in the 3D world at the drill, not a caption at the edge of the screen. First look at how the game draws its own in-world labels
+  - Two guides from launch week describe a panel reading "drilling 0.83 m" up to "drilling 1.50 m", one of them placing it at the bottom left. The owner remembers it beside the drill. Footage should settle which
   - Still wanted: footage from before December 10, for size, colour and wording
