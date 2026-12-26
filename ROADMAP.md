@@ -34,3 +34,10 @@ Each mod gets its own repository, like Big Crew.
   - Settled from a launch-week screenshot (All Things How, quartz pillars guide): it was in the game's own black DRILL panel at the bottom left. First row: a green DRILL badge, then "drilling 1.50 m", then "LMB drill". Second row: SWAP, rock anchor, "Tab swap"
   - Counts up to 1.50 m and stays there while drilling
   - Plan: put the number back into that panel's own text, so the loader does not need to draw anything
+  - Lead, build `8bc760ee0dcf`, from reading the code and not yet tested in the game:
+    - `0xd36710` makes the drill's caption ("drill in hand ...") as a std::string. It returns an empty one when the byte at walker `+0x1b50` is 1 to 3, which looks like "drilling now"
+    - It is called from one place, `0x128b5e9`. A mod can take over that call and fill in the empty caption
+    - "drilling 1.50 m" is 15 characters, which fits inside a std::string without allocating memory
+    - Still to find: where the live depth is kept. `0xd30e30` handles the holes and is the place to start
+    - The loader needs one new feature first: taking over a call safely, checked like patches are
+  - Display only, so it should not affect other players, and only people who want it need it
