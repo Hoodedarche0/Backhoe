@@ -8,6 +8,7 @@
 - [x] A fifth player joined, December 25 2026, and the game ran smoothly
   - From the host's debug dump, about 45 seconds after the fifth joined: 141 frames a second, 2.7 ms of the 16.7 ms a game step may take, no packets lost, 100 to 107 ms ping, and direct links between all guests
   - Host upload: 130 KB/s on average, about 1.1 MB/s for a few seconds as someone joins
+  - Everyone joined through Steam's normal join, with no problems
   - All five had the loader and Big Crew installed, so this did not test guests without the mod
 - [ ] Five players for a longer session, with digging, leaving and rejoining, then loading the save
 - [ ] Six to eight players
