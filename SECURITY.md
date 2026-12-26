@@ -11,7 +11,8 @@
 
 ## How it is protected
 
-- An update runs only if you say yes, and only if the file comes from this repository's releases over HTTPS, matches the SHA-256 GitHub lists, has a valid signature by SignPath Foundation, and is this product in the version that was offered. An unsigned file is never run.
+- An update runs only if you say yes, and only if the file comes from this repository's releases over HTTPS, matches the SHA-256 GitHub lists, and is this product in the version that was offered.
+- Releases are not signed yet, so updates are only as safe as the GitHub account that publishes them. It uses two-factor sign-in.
 - The real `version.dll` is loaded from System32 by full path. A mod's own DLLs are looked up only in its folder and System32.
 - Patches are checked byte by byte, limited to the game's code, and applied all together or not at all.
 - The installer works for the current user only and never asks for admin rights.

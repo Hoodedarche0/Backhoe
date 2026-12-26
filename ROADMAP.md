@@ -1,6 +1,6 @@
 # To do
 
-## Before going public
+## Testing and trust
 
 - [x] First real launch with Dirt Town: loader and Big Crew both start (0.4.0)
 - [x] Solo: play a world with the mods on, save and reload
@@ -18,32 +18,30 @@
 - [x] Restored a real save with the app, December 25 2026
 - [ ] See how Steam Cloud reacts to a restored save
 - [x] The repositories stay on the current account. The public name is StressfulGengar
-- [ ] **Code signing, with SignPath Foundation. No new version goes out until this is done** (decided December 25 2026)
+- [ ] **Code signing. Shelved for later** (decided December 25 2026). Versions go out unsigned until then
   - Sign `ModLoaderSetup.exe`, the uninstaller, `ModLoader.exe` and `version.dll`, all in the GitHub build
   - SignPath Foundation, free: the only route found that does not show the owner's name. Windows shows "SignPath Foundation". They decide case by case, so ask first whether a mod loader is acceptable, given their rule against tools that get around security
   - Azure Artifact Signing, about 10 USD a month: open to individuals in Canada, but shows the verified legal name. No custom name
   - Certum Open Source, about 49 EUR a year: also shows the legal name, and is hard to use from a GitHub build
   - None of them, EV certificates included, removes the SmartScreen warning on day one. It fades as downloads build up
   - Needed for SignPath:
-    - [ ] A public repository, on the current GitHub account (Hoodedarche0). Private until the owner says so
-    - [ ] A first release in the form to be signed. It has to be unsigned, so it can be the current 0.8.0
     - [x] A code signing policy and privacy statement in the README
     - [x] Product name and version inside `version.dll`. The app has them already
     - [ ] Two-factor sign-in on GitHub and SignPath
     - [ ] Signs that the project is known and trusted: their form requires links to downloads, discussions or articles
     - [ ] A name that a web search finds. Backhoe Mod Loader is distinct, but nothing public mentions it yet
-    - [ ] Rename the repository to `backhoe`, and change the address in `app/Updater.cs` and its tests. Do it before 0.9.0 goes out
+    - [ ] Make the app refuse unsigned updates once releases are signed, in `app/Updater.cs`
     - [ ] The owner fills in https://signpath.org/apply. It asks for a first and last name, an email, and agreement to their code of conduct
 - [ ] **Keep Microsoft Defender happy.** There is no Defender certificate to buy. What helps:
   - Code signing, above
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
 
-## Done in 0.9.0, waiting for signing before it goes out
+## Done in 0.9.1, the first public version
 
 - [x] The app looks for a newer version when it opens, and installs it only if the person says yes. Can be turned off
-  - It accepts signed releases only, so it does nothing useful until signing works and the repository is public
-  - It ignores releases marked as pre-release. Drop `--prerelease` from the build once releases are signed
+  - It checks the address, the checksum and the version, and any signature. Unsigned files are accepted for now
+  - After each release, a build machine updates an old version from GitHub to prove it works
 - [x] Debug dumps and logs are left out of save backups
 - [x] New name: Backhoe, in full Backhoe Mod Loader. Installs over the old one. `mod-loader.log` and what mods see keep their names, so existing mods work
 

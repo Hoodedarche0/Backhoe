@@ -1,9 +1,11 @@
 // Looks for a newer Backhoe on its GitHub page, downloads it and starts its installer.
 //
 // This runs a downloaded program, so it is strict. The file must come from this project's own
-// releases over HTTPS, match the SHA-256 that GitHub lists, be signed by SignPath Foundation with
-// a signature Windows accepts, and say that it is this product in the version that was offered.
-// If anything is off, nothing is run.
+// releases over HTTPS, match the SHA-256 that GitHub lists, and say that it is this product in the
+// version that was offered. If anything is off, nothing is run.
+//
+// Releases are not signed yet, so an unsigned file is accepted. One that does have a signature must
+// have a good one, by SignPath Foundation. Once releases are signed, refuse Signature.None too.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -28,8 +30,8 @@ public class Release
 
 public static class Updater
 {
-    const string Latest = "https://api.github.com/repos/Hoodedarche0/mod-loader/releases/latest";
-    const string Downloads = "https://github.com/Hoodedarche0/mod-loader/releases/download/";
+    const string Latest = "https://api.github.com/repos/Hoodedarche0/Backhoe/releases/latest";
+    const string Downloads = "https://github.com/Hoodedarche0/Backhoe/releases/download/";
     const string FileName = "BackhoeSetup.exe", Product = "Backhoe Mod Loader", Signer = "SignPath Foundation";
     const string Settings = @"HKEY_CURRENT_USER\Software\Mod Loader for Dirt Town";
     const string FolderPrefix = "BackhoeUpdate-";
@@ -103,9 +105,11 @@ public static class Updater
         string got;
         using (var sha = SHA256.Create()) got = BitConverter.ToString(sha.ComputeHash(content)).Replace("-", "").ToLowerInvariant();
         if (got != sha256) return "The file is damaged or was changed on the way.";
-        if (!SignatureIsValid(file)) return "The file has no valid signature.";
-        using (var cert = new X509Certificate2(X509Certificate.CreateFromSignedFile(file)))
-            if (cert.GetNameInfo(X509NameType.SimpleName, false) != Signer) return "The file was signed by someone else.";
+        Signature signature = CheckSignature(file);
+        if (signature == Signature.Bad) return "The file's signature is not valid.";
+        if (signature == Signature.Good)
+            using (var cert = new X509Certificate2(X509Certificate.CreateFromSignedFile(file)))
+                if (cert.GetNameInfo(X509NameType.SimpleName, false) != Signer) return "The file was signed by someone else.";
         FileVersionInfo info = FileVersionInfo.GetVersionInfo(file);
         if ((info.ProductName ?? "").Trim() != Product) return "The file is a different program.";
         if (new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart) != version) return "The file is a different version.";
@@ -165,7 +169,9 @@ public static class Updater
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     static extern int WinVerifyTrust(IntPtr window, ref Guid action, ref TrustData data);
 
-    static bool SignatureIsValid(string path)
+    enum Signature { None, Good, Bad }
+
+    static Signature CheckSignature(string path)
     {
         var action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
         var file = new FileInfoW { Size = Marshal.SizeOf(typeof(FileInfoW)), Path = path };
@@ -175,7 +181,9 @@ public static class Updater
             Marshal.StructureToPtr(file, p, false);
             // No windows, check the file, keep no state, trust only what is right for running programs.
             var data = new TrustData { Size = Marshal.SizeOf(typeof(TrustData)), Ui = 2, Revocation = 0, Choice = 1, File = p, Action = 0, Flags = 0x100 };
-            return WinVerifyTrust(new IntPtr(-1), ref action, ref data) == 0;
+            const int notSigned = unchecked((int)0x800B0100);
+            int result = WinVerifyTrust(new IntPtr(-1), ref action, ref data);
+            return result == 0 ? Signature.Good : result == notSigned ? Signature.None : Signature.Bad;
         }
         finally { Marshal.DestroyStructure(p, typeof(FileInfoW)); Marshal.FreeHGlobal(p); }
     }

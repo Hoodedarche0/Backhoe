@@ -189,7 +189,7 @@ Set-Content "$game\mods\turned-off\disabled" ''
 # ---- Updates
 $json = Join-Path $env:TEMP 'release.json'
 $answer = Join-Path $env:TEMP 'answer.txt'
-$page = 'https://github.com/Hoodedarche0/mod-loader/releases/download'
+$page = 'https://github.com/Hoodedarche0/Backhoe/releases/download'
 $hash = 'a' * 64
 function Release($tag, $url, $digest, $name = 'BackhoeSetup.exe', $extra = '') {
     Set-Content $json "{`"tag_name`":`"$tag`",`"draft`":false$extra,`"assets`":[{`"name`":`"notes.txt`"},{`"name`":`"$name`",`"browser_download_url`":`"$url`",`"digest`":`"$digest`"}]}"
@@ -212,7 +212,11 @@ Write-Host "ok: GitHub says: $(Get-Content $answer -Raw)"
 $sample = Join-Path $env:TEMP 'BackhoeSetup-sample.exe'
 function Verify($version = $own) { return Run $app "--verify-setup `"$sample`" $((Get-FileHash $sample).Hash.ToLower()) $version" }
 Copy-Item $setup $sample -Force
-Check 'an unsigned installer is refused' ((Verify) -eq 1)
+Check 'an unsigned installer is accepted while releases are not signed' ((Verify) -eq 0)
+Check 'but not as another version' ((Verify '9.8.7') -eq 1)
+Check 'nor with the wrong checksum' ((Run $app "--verify-setup `"$sample`" $hash $own") -eq 1)
+Copy-Item "$env:WINDIR\System32\where.exe" $sample -Force
+Check 'nor another program' ((Verify) -eq 1)
 if ($env:GITHUB_ACTIONS) {
     # Pretend certificates, trusted only on this throwaway build machine.
     function Sign($name) {
@@ -227,10 +231,8 @@ if ($env:GITHUB_ACTIONS) {
     Check 'the right name on a certificate Windows does not trust is refused' ((Verify) -eq 1)
     $root1 = Import-Certificate $public -CertStoreLocation Cert:\LocalMachine\Root
     Check 'a signed installer is accepted' ((Verify) -eq 0)
-    Check 'but not as another version' ((Verify '9.8.7') -eq 1)
-    Check 'nor with the wrong checksum' ((Run $app "--verify-setup `"$sample`" $hash $own") -eq 1)
     $bytes = [IO.File]::ReadAllBytes($sample); $bytes[5000] = $bytes[5000] -bxor 1; [IO.File]::WriteAllBytes($sample, $bytes)
-    Check 'nor after one byte was changed' ((Verify) -eq 1)
+    Check 'but not after one byte was changed' ((Verify) -eq 1)
     $root2 = Import-Certificate (Sign 'Someone Else') -CertStoreLocation Cert:\LocalMachine\Root
     Check 'a valid signature by someone else is refused' ((Verify) -eq 1)
     $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=SignPath Foundation' | Select-Object -First 1

@@ -4,12 +4,12 @@
 
 A mod loader that digs around in the back end, so you can add mods to [Dirt Town](https://store.steampowered.com/app/5275590/Dirt_Town/) without changing any game files. One small installer, Windows 10 and 11.
 
-> **Early test build.** Installing, loading a mod and uninstalling are tested automatically on Windows with a stand-in game. It still needs testing with the real one.
+> **Early test build.** Every change is tested automatically on Windows with a stand-in game. It has also run the real game, with five players. Expect rough edges, and tell us about them under Issues.
 
 ## Install
 
 1. Close Dirt Town.
-2. Run `BackhoeSetup.exe`. It finds your Dirt Town folder through Steam. If it picks the wrong one, choose the folder that contains `dirttown.exe`.
+2. Download and run [`BackhoeSetup.exe`](https://github.com/Hoodedarche0/Backhoe/releases/latest). It finds your Dirt Town folder through Steam. If it picks the wrong one, choose the folder that contains `dirttown.exe`.
 3. Start the game, then open `mods\mod-loader.log` in the game folder. It lists the game build and every mod it loaded.
 
 Windows may say **"Windows protected your PC"** because the installer is not code signed. If you got it from this repository, choose **More info**, then **Run anyway**.
@@ -107,11 +107,11 @@ powershell -ExecutionPolicy Bypass -File app\build.ps1
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
 ```
 
-The installer is `dist\BackhoeSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.9.0` publishes a release.
+The installer is `dist\BackhoeSetup.exe`. GitHub Actions also builds and tests it on every push. To publish the version in the code, run the **build** workflow by hand from the Actions tab, with **publish** ticked.
 
 ## Code signing policy
 
-Releases are not signed yet. We plan to apply to SignPath Foundation, which signs open source projects for free.
+Releases are not signed yet. That is planned for later. Until then, Windows warns about the installer the first time you run it.
 
 - **Who does what:** [StressfulGengar](https://github.com/Hoodedarche0) maintains the project, reviews every change and approves every release.
 - **What gets signed:** only files that GitHub Actions builds from the source in this repository.

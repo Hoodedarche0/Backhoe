@@ -2,7 +2,7 @@
 //
 // For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --list-mods <file.txt> | --mod-on <folder> | --mod-off <folder>
 //                         --screenshot <file.png> [mods | busy | update] [scale]
-//                         --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
+//                         --update | --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
 // Exit codes: 0 done, 1 refused or failed.
 using System;
 using System.Collections.Generic;
@@ -18,7 +18,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Backhoe Mod Loader")]
 [assembly: AssemblyProduct("Backhoe Mod Loader")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.9.0.0")]
+[assembly: AssemblyVersion("0.9.1.0")]
 
 static class Program
 {
@@ -76,6 +76,13 @@ static class Program
             ModInfo mod = mods.List().FirstOrDefault(m => m.Folder == args[1]);
             if (mod == null) return 1;
             mods.Switch(mod, args[0] == "--mod-on");
+            return 0;
+        }
+        if (args[0] == "--update")
+        {
+            Release r = Updater.Check();
+            if (r == null) return 1;
+            Updater.Install(r);
             return 0;
         }
         if ((args[0] == "--check-for-update" && args.Length == 2) || (args[0] == "--read-release" && args.Length == 3))
