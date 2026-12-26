@@ -39,7 +39,13 @@ Copying `version.dll` in by hand does not make a backup or add the app. Use the 
 
 ## Add a mod
 
-Put the mod's folder inside the game's `mods` folder, so it looks like this:
+Open Backhoe, go to the **Mods** tab, and drop the mod's zip on the window, or click **Add a mod**. Close the game first. Adding a newer version of a mod keeps your settings.
+
+Mods are programs with full access to your files. Only add ones you trust, and do not run the game as administrator. See [SECURITY.md](SECURITY.md).
+
+Flip the switch next to a mod to turn it on or off. It counts from the next time the game starts.
+
+You can also do it by hand. **Open the mods folder** takes you there. It should look like this:
 
 ```
 Dirt Town\
@@ -50,13 +56,18 @@ Dirt Town\
     big-crew\
       big-crew.dll     <- same name as its folder
       config.ini       <- its settings, if it has any
+      disabled         <- an empty file with this name turns the mod off
 ```
 
-The **Mods** tab of the app lists every mod with its version, has a switch for each, and explains what is wrong if it will not load. **Open the mods folder** takes you there.
+## Play with friends
 
-Flip the switch next to a mod to turn it on or off. It counts from the next time the game starts. The switch adds or removes an empty file named `disabled` in the mod's folder, which you can also do by hand.
+Some mods, such as Big Crew, need everyone in the session to have them. Click **Crew code**, then **Copy**, and send the code to your friends. They paste theirs, or yours, and click **Compare** to see which mods are missing, turned off, or a different version or setting.
 
-Mods are programs with full access to your files. Only install ones you trust, and do not run the game as administrator. See [SECURITY.md](SECURITY.md).
+A code lists the mods you have on, with their versions and settings. It holds nothing about you or your PC. Reading one never downloads or changes anything.
+
+## Health check
+
+If something is wrong, the top of the **Mods** tab says so. Click **Show me** or **Health check** for the list. Backhoe can fix some problems for you, such as a mod in the wrong folder.
 
 ## Updates
 
@@ -90,7 +101,7 @@ Dirt Town can only use one `version.dll`, so two loaders cannot run together. If
 
 1. Copy `mods/_template`. Give the folder and the `.cpp` file your mod's name.
 2. Write your mod. The whole API is one short header, [`sdk/mod_loader.h`](sdk/mod_loader.h): write to the log, read a setting, patch the game in memory, and take over one of its calls.
-3. Put your mod's name and version in `mod.ini`. The app and the log show them.
+3. Put your mod's name and version in `mod.ini`. The app and the log show them. If it only works on some game versions, list them under `game_build`.
 4. Run `python build.py`. Your mod is in `dist/mods`.
 
 Every patch lists the bytes it expects to find. The loader applies all of a mod's patches or none, and refuses if the game or another mod does not match.

@@ -186,6 +186,116 @@ Check 'a read-only mark can be removed too' ((Run $app '--mod-on turned-off') -e
 Check 'a broken mod or another folder cannot be switched' ((Run $app '--mod-off nested') -eq 1 -and (Run $app '--mod-off ..') -eq 1 -and -not (Test-Path "$game\disabled") -and -not (Test-Path "$game\mods\nested\disabled"))
 Set-Content "$game\mods\turned-off\disabled" ''
 
+# ---- Adding mods from a zip
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$answer = Join-Path $env:TEMP 'answer.txt'
+$zip = Join-Path $env:TEMP 'mod.zip'
+$source = Join-Path $root 'build\test\mods\test-mod'
+# Entries are "name in the zip = file or text"
+function Zip($entries) {
+    if (Test-Path $zip) { Remove-Item $zip }
+    $z = [IO.Compression.ZipFile]::Open($zip, 'Create')
+    foreach ($name in $entries.Keys) {
+        $s = $z.CreateEntry($name).Open()
+        $v = $entries[$name]
+        $b = if (Test-Path $v -PathType Leaf) { [IO.File]::ReadAllBytes($v) } else { [Text.Encoding]::UTF8.GetBytes($v) }
+        $s.Write($b, 0, $b.Length); $s.Close()
+    }
+    $z.Dispose()
+}
+function Add { Run $app "--add-mod `"$zip`" `"$answer`"" | Out-Null; $a = Get-Content $answer -Raw; Write-Host "    $a"; return $a }
+function ModsNow { return (Get-ChildItem "$game\mods" -Force | Sort-Object Name | ForEach-Object Name) -join ' ' }
+$dll = "$source\test-mod.dll"
+$ini = "[mod]`r`nname = Test Mod`r`nversion = 1.3.0`r`ngame_build = 0123456789ab"
+
+Set-Content "$game\mods\test-mod\config.ini" "[settings]`r`nlimit = 6"
+$list = ModsNow
+Zip @{ 'test-mod/test-mod.dll' = $dll; 'test-mod/mod.ini' = $ini; 'test-mod/config.ini' = "[settings]`r`nlimit = 2"; 'test-mod/extra/read me!.txt' = 'hello'; '__MACOSX/test-mod/._mod.ini' = 'x' }
+Check 'a newer mod is added from its zip' ((Add) -like 'added test-mod 1.3.0*' -and (Get-Content "$game\mods\test-mod\mod.ini" -Raw) -like '*1.3.0*' -and (Test-Path "$game\mods\test-mod\extra\read me!.txt"))
+Check 'its settings are kept' ((Get-Content "$game\mods\test-mod\config.ini" -Raw) -like '*limit = 6*' -and (Play) -eq 6)
+Check 'and nothing is left over' ((ModsNow) -eq $list)
+Set-Content "$game\mods\test-mod\disabled" ''
+Check 'a mod that was off stays off' ((Add) -like 'added*' -and (Test-Path "$game\mods\test-mod\disabled"))
+Remove-Item "$game\mods\test-mod" -Recurse
+Zip @{ 'test-mod.dll' = $dll; 'mod.ini' = $ini; 'config.ini' = "[settings]`r`nlimit = 5" }
+Check 'a zip without a folder works too' ((Add) -like 'added test-mod*' -and (Play) -eq 5)
+Remove-Item "$game\mods\test-mod" -Recurse
+Zip @{ 'download/test-mod/test-mod/test-mod.dll' = $dll; 'download/test-mod/test-mod/mod.ini' = $ini; 'download/test-mod/test-mod/config.ini' = "[settings]`r`nlimit = 3"; 'download/readme.md' = 'x' }
+Check 'and one with folders in folders' ((Add) -like 'added test-mod*' -and (Test-Path "$game\mods\test-mod\test-mod.dll") -and (Play) -eq 3)
+
+$list = ModsNow
+$before = (Get-FileHash "$game\mods\test-mod\test-mod.dll").Hash
+foreach ($bad in '../evil.txt', '..\..\evil.txt', '/evil.txt', 'C:/evil.txt', 'a/../../evil.txt', 'nul.txt', 'x/evil.txt:hidden', 'x/evil. /y.txt') {
+    Zip @{ 'test-mod/test-mod.dll' = $dll; $bad = 'evil' }
+    Check "a zip with $bad is refused" ((Add) -like 'refused:*not safe*')
+}
+Zip @{ 'other/other.dll' = "$env:WINDIR\System32\version.dll" }
+Check 'a mod for another loader is refused' ((Add) -like 'refused:*another mod loader*')
+Zip @{ 'truck/mod.toml' = 'format = 2' }
+Check 'so is a mod for the game itself' ((Add) -like "refused:*game's own Mods page*")
+Zip @{ 'notes.txt' = 'hello' }
+Check 'so is a zip with no mod' ((Add) -like 'refused:*no Backhoe mod*')
+Set-Content $zip 'this is not a zip'
+Check 'so is a file that is not a zip' ((Add) -like 'refused:*not a zip*')
+$held = [IO.File]::Open("$game\mods\test-mod\test-mod.dll", 'Open', 'Read', 'Read')
+Zip @{ 'another/another.dll' = $dll; 'test-mod/test-mod.dll' = $dll; 'test-mod/mod.ini' = $ini }
+Check 'if one mod cannot be replaced, none are' ((Add) -like 'refused*')
+$held.Close()
+Check 'and none of that changed anything' ((ModsNow) -eq $list -and (Get-FileHash "$game\mods\test-mod\test-mod.dll").Hash -eq $before -and -not (Test-Path "$game\evil.txt") -and -not (Test-Path "$game\mods\evil.txt"))
+
+# ---- Health check
+function Health($fix = '') { Run $app "--health `"$answer`" $fix" | Out-Null; $l = Get-Content $answer; $l | ForEach-Object { Write-Host "    $_" }; return $l }
+Play | Out-Null
+$l = Health
+Check 'it finds the game, the loader and the game version' (@($l -like 'ok|*').Count -ge 3 -and @($l -like '*0123456789ab*').Count -eq 1)
+Check 'it finds the folder that is too deep' (@($l -like 'problem|nested is one folder too deep*Fix it').Count -eq 1)
+Check 'and the folder with no mod' (@($l -like 'problem|empty-one will not load*').Count -eq 1)
+Check 'a working mod is not a problem' (@($l -like 'problem|Test Mod*').Count -eq 0)
+Set-Content "$game\mods\nested\my notes.txt" 'keep'
+$l = Health 'fix'
+Check 'it can fix the folder' ((Test-Path "$game\mods\nested\nested.dll") -and -not (Test-Path "$game\mods\nested\nested") -and @($l -like 'problem|nested is one*').Count -eq 0)
+Remove-Item "$game\mods\empty-one" -Recurse
+Play | Out-Null
+Check 'it sees that a mod did not start' (@((Health) -like 'problem|nested did not start*Turn it off').Count -eq 1)
+Remove-Item "$game\mods\nested" -Recurse
+Play | Out-Null
+$l = Health
+Check 'it says when all is well' (@($l -like 'problem|*').Count -eq 0 -and @($l -like '*started fine*').Count -eq 1)
+Set-Content "$game\mods\test-mod\mod.ini" ($ini -replace '0123456789ab', 'aaaaaaaaaaaa')
+Check 'it warns about a mod for another game version' (@((Health) -like 'problem|Test Mod is for another version*Turn it off').Count -eq 1)
+Set-Content "$game\mods\test-mod\mod.ini" $ini
+Move-Item "$game\version.dll" "$game\version.away"
+Check 'it warns when the loader is missing' (@((Health) -like 'problem|The loader is missing*').Count -eq 1)
+Move-Item "$game\version.away" "$game\version.dll"
+
+# ---- Crew codes
+$code = Join-Path $env:TEMP 'code.txt'
+function Compare { Run $app "--compare-code `"$code`" `"$answer`"" | Out-Null; $l = Get-Content $answer; $l | ForEach-Object { Write-Host "    $_" }; return $l }
+Check 'a crew code can be made' ((Run $app "--crew-code `"$code`"") -eq 0 -and (Get-Content $code -Raw) -match '\ABACKHOE1-[A-Za-z0-9_-]+\z')
+$text = Get-Content $code -Raw
+Write-Host "    $text"
+Check 'the same mods match' (@((Compare) -like 'ok|Test Mod 1.3.0|The same here.').Count -eq 1)
+Set-Content $code ("  " + $text.Insert(20, "`r`n") + "`r`n")
+Check 'a code broken over lines still works' (@((Compare) -like 'ok|Test Mod*').Count -eq 1)
+Set-Content "$game\mods\test-mod\config.ini" "[settings]`r`nlimit = 4"
+Check 'it shows a setting that is different' (@((Compare) -like 'ok|Test Mod*limit is 3 for them, 4 here*').Count -eq 1)
+Set-Content "$game\mods\test-mod\mod.ini" ($ini -replace '1.3.0', '1.10.0')
+Check 'it shows a version that is different' (@((Compare) -like 'different|Test Mod 1.3.0|You have 1.10.0, which is newer.*').Count -eq 1)
+Set-Content "$game\mods\test-mod\disabled" ''
+Check 'it shows a mod that is off here' (@((Compare) -like 'different|*turned off here*').Count -eq 1)
+Move-Item "$game\mods\test-mod" "$game\test-mod-away"
+Check 'it shows a mod that is missing here' (@((Compare) -like 'different|*do not have it*').Count -eq 1)
+Move-Item "$game\test-mod-away" "$game\mods\test-mod"
+foreach ($broken in $text.Substring(0, $text.Length - 6), 'BACKHOE1-', 'BACKHOE1-!!!!', 'hello', '', ('BACKHOE1-' + ('A' * 20000))) {
+    Set-Content $code $broken
+    Check "a broken code of $($broken.Length) letters is refused" ((Run $app "--compare-code `"$code`" `"$answer`"") -eq 1)
+}
+Remove-Item "$game\mods\test-mod" -Recurse
+Copy-Item $source "$game\mods" -Recurse
+New-Item "$game\mods\nested\nested" -ItemType Directory | Out-Null
+Set-Content "$game\mods\nested\nested\nested.dll" 'x'
+Check 'the mod is back for the rest of the tests' ((Play) -eq 7)
+
 # ---- Updates
 $json = Join-Path $env:TEMP 'release.json'
 $answer = Join-Path $env:TEMP 'answer.txt'
@@ -257,7 +367,7 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'busy', 'update', 'mods 1.5') {
+foreach ($tab in 'saves', 'mods', 'busy', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"

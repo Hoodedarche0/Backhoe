@@ -37,6 +37,12 @@
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
 
+## Done in 0.10.0
+
+- [x] Add a mod from its zip, with a button or by dropping it on the window
+- [x] Crew code, to compare mods with friends
+- [x] Health check, with fixes for some problems
+
 ## Done in 0.9.1, the first public version
 
 - [x] The app looks for a newer version when it opens, and installs it only if the person says yes. Can be turned off
@@ -65,14 +71,12 @@
 
 - [ ] The same update check for mods, which each need a place in `mod.ini` to say where they come from
 - [ ] Ideas from looking at Dirt Town Universal Mod Loader (smallloopworks, Nexus 77), the closest to Backhoe. Ideas only: it has no open source licence, and its page asks for permission. In this order
-  - [ ] Add a mod from its zip: a button, or drop the zip on the window. No unzipping by hand
-  - [ ] Crew code: a short code for the mods and settings that are on. A friend pastes it, and Backhoe shows what is missing or different. The code never downloads or runs anything by itself
-  - [ ] Health check: one line that says all is well, or what is wrong and a button that fixes it. Covers the loader, the game build, and mods made for another build
   - [ ] Safe start: if the game crashed while starting with mods, turn off the mod that was loading, and say which
   - [ ] A play button that starts the game through Steam
   - [ ] Change a mod's settings in the app instead of in Notepad
   - Later: an in-game menu, which needs drawing on screen, and starting another loader's version.dll beside ours, which is risky
   - Learn from its comments: an unknown game build and antivirus alarms are what people hit most. Both belong in the health check and the README
+- [ ] Put `game_build` in each mod's `mod.ini` with its next version, so Backhoe can warn before the game starts
 - [ ] Use the name Backhoe in the mods' own messages and READMEs, with their next versions
 - [ ] Update the mods for new game builds
 

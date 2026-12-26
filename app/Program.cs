@@ -1,7 +1,8 @@
 // The Backhoe window. Saves tab: back up, restore, delete. Mods tab: what is installed.
 //
 // For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --list-mods <file.txt> | --mod-on <folder> | --mod-off <folder>
-//                         --screenshot <file.png> [mods | busy | update] [scale]
+//                         --screenshot <file.png> [mods | busy | update | health | crew] [scale]
+//                         --add-mod <file.zip> <answer.txt> | --crew-code <file.txt> | --compare-code <code.txt> <answer.txt> | --health <answer.txt> [fix]
 //                         --update | --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
 // Exit codes: 0 done, 1 refused or failed.
 using System;
@@ -18,7 +19,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Backhoe Mod Loader")]
 [assembly: AssemblyProduct("Backhoe Mod Loader")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.9.1.0")]
+[assembly: AssemblyVersion("0.10.0.0")]
 
 static class Program
 {
@@ -78,6 +79,36 @@ static class Program
             mods.Switch(mod, args[0] == "--mod-on");
             return 0;
         }
+        if (args[0] == "--add-mod" && args.Length == 3)
+        {
+            string answer;
+            try { answer = "added " + string.Join(", ", ModZip.Add(args[1], new ModStore().ModsFolder).Select(m => m.Folder + " " + m.Info.Version)); }
+            catch (Exception e) { answer = "refused: " + e.Message; }
+            File.WriteAllText(args[2], answer);
+            return answer.StartsWith("added") ? 0 : 1;
+        }
+        if (args[0] == "--crew-code" && args.Length == 2)
+        {
+            File.WriteAllText(args[1], CrewCode.Make(CrewWindow.CrewCodeOf(new ModStore())));
+            return 0;
+        }
+        if (args[0] == "--compare-code" && args.Length == 3)
+        {
+            var mods = new ModStore();
+            List<CrewMod> crew = CrewCode.Read(File.ReadAllText(args[1]));
+            if (crew == null) return 1;
+            File.WriteAllLines(args[2], CrewCode.Compare(crew, mods.List(), mods.Settings).Select(l => (l.Good ? "ok|" : "different|") + l.What + "|" + l.Why));
+            return 0;
+        }
+        if (args[0] == "--health" && args.Length >= 2)
+        {
+            var mods = new ModStore();
+            string build = mods.GameFound ? mods.GameBuild() : null;
+            Func<List<HealthItem>> look = () => Health.Check(mods, mods.List(), build, Updater.Current, null);
+            if (args.Length > 2) foreach (HealthItem i in look()) if (i.Fix != null) i.Fix();
+            File.WriteAllLines(args[1], look().Select(i => (i.Good ? "ok|" : "problem|") + i.Text + "|" + i.More + "|" + i.FixText));
+            return 0;
+        }
         if (args[0] == "--update")
         {
             Release r = Updater.Check();
@@ -110,10 +141,15 @@ static class Program
                 w.Show();
                 if (args.Length > 2) w.Pose(args[2]);
                 Application.DoEvents();
-                using (var image = new Bitmap(w.Width, w.Height))
+                using (Form small = args.Length > 2 ? w.PoseWindow(args[2]) : null)
                 {
-                    w.DrawToBitmap(image, new Rectangle(0, 0, w.Width, w.Height));
-                    image.Save(args[1]);
+                    Form show = small ?? w;
+                    if (small != null) { small.Show(); Application.DoEvents(); }
+                    using (var image = new Bitmap(show.Width, show.Height))
+                    {
+                        show.DrawToBitmap(image, new Rectangle(0, 0, show.Width, show.Height));
+                        image.Save(args[1]);
+                    }
                 }
             }
             return 0;

@@ -1,0 +1,66 @@
+// Looks for what usually goes wrong, says it in plain words, and offers to fix it where that is safe.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+public class HealthItem
+{
+    public string Text, More, FixText;
+    public bool Good;
+    public Action Fix;        // null if the person has to do it
+}
+
+public static class Health
+{
+    public const string SetupPage = "https://github.com/Hoodedarche0/Backhoe/releases/latest";
+
+    // build: the game's 12 digits, "" if they could not be read, null if nobody has looked yet.
+    public static List<HealthItem> Check(ModStore store, List<ModInfo> mods, string build, Version app, Action openSetupPage)
+    {
+        var list = new List<HealthItem>();
+        if (!store.GameFound)
+        {
+            Bad(list, "The Dirt Town folder was not found.", "Run BackhoeSetup.exe again and choose the folder.", "Get the setup", openSetupPage);
+            return list;
+        }
+        Good(list, "Dirt Town was found.", "");
+
+        string loader = store.LoaderVersion();
+        if (loader == null) Bad(list, "The loader is missing, so no mods will run.", "Run BackhoeSetup.exe again. If it keeps going missing, see whether your antivirus removed version.dll.", "Get the setup", openSetupPage);
+        else if (loader == "") Bad(list, "Another mod loader is in the game folder.", "Only one can be there. Run BackhoeSetup.exe to use Backhoe. It keeps the other one safe.", "Get the setup", openSetupPage);
+        else if (loader != app.ToString()) Bad(list, "The loader is " + loader + ", but this app is " + app + ".", "Run BackhoeSetup.exe again so they match.", "Get the setup", openSetupPage);
+        else Good(list, "Loader " + loader + " is installed.", "");
+
+        if (build == "") Bad(list, "This version of the game is not recognised.", "Mods will stay off, and the game plays as normal. Look for a Backhoe update.", null, null);
+        else if (build != null) Good(list, "The game version is " + build + ".", "");
+
+        List<string> log = store.LastLog();
+        foreach (ModInfo m in mods)
+        {
+            ModInfo mod = m;
+            if (m.Folder.StartsWith("_")) continue;      // turned off on purpose
+            if (m.Nested) Bad(list, m.Name + " is one folder too deep, so it will not load.", "", "Fix it", delegate { store.MoveUp(mod); });
+            else if (!m.Works && !m.CanSwitch) Bad(list, m.Name + " will not load.", m.State.Replace("Will not load: ", "") + ".", null, null);
+            else if (m.Works && !string.IsNullOrEmpty(build) && m.GameBuilds.Count > 0 && !m.GameBuilds.Contains(build))
+                Bad(list, m.Name + " is for another version of the game.", "It does nothing until it is updated. The game may have been updated since.", "Turn it off", delegate { store.Switch(mod, false); });
+            else if (m.Works && log != null)
+            {
+                string start = m.Folder + (m.Version == "" ? "" : " " + m.Version) + ": ";
+                string said = log.FirstOrDefault(l => l.StartsWith(start, StringComparison.OrdinalIgnoreCase));
+                if (said == null || said.EndsWith(": active") || said.Contains("turned off")) continue;
+                string reason = log.LastOrDefault(l => l.StartsWith("[" + m.Folder + "] ", StringComparison.OrdinalIgnoreCase));
+                Bad(list, m.Name + " did not start the last time you played.", reason != null ? reason.Substring(m.Folder.Length + 3) : said.Substring(start.Length), "Turn it off", delegate { store.Switch(mod, false); });
+            }
+        }
+        if (mods.Count > 0 && list.All(i => i.Good))
+        {
+            int on = mods.Count(m => m.Works);
+            Good(list, on + " of " + mods.Count + (mods.Count == 1 ? " mod is on." : " mods are on."), log == null ? "Start the game once to be sure they run." : on > 0 ? "They started fine the last time you played." : "");
+        }
+        return list;
+    }
+
+    static void Good(List<HealthItem> l, string text, string more) { l.Add(new HealthItem { Good = true, Text = text, More = more }); }
+    static void Bad(List<HealthItem> l, string text, string more, string fixText, Action fix) { l.Add(new HealthItem { Text = text, More = more, FixText = fixText, Fix = fix }); }
+}
