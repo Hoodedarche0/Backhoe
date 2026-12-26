@@ -62,7 +62,7 @@ def build_mod(folder, dest, runtime):
     objects = [compile_(s, f"{name}-{s.stem}") for s in sorted(folder.glob("*.cpp"))]
     dest.mkdir(parents=True)
     link(dest / f"{name}.dll", objects + runtime, "/dll", "/noentry")
-    for extra in ("mod.ini", "config.ini"):
+    for extra in ("mod.ini", "config.ini", "settings.ini"):
         if (folder / extra).exists():
             shutil.copy(folder / extra, dest)
 

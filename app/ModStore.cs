@@ -12,6 +12,7 @@ public class ModInfo
     public bool Works;       // the loader will run it
     public bool CanSwitch;   // it can be turned on or off here
     public bool Nested;      // it is one folder too deep
+    public bool HasSettings; // it has settings that can be changed here
     public bool OtherLoader; // it is a real mod, but not for Backhoe
     public List<string> GameBuilds = new List<string>();   // the game versions it says it is for, if it says
 }
@@ -80,6 +81,7 @@ public class ModStore
                 ReadDetails(ReadIni(Path.Combine(dir, folder, "mod.ini")), m);
             }
             else m.State = "Will not load: there is no " + folder + ".dll in it";
+            m.HasSettings = m.CanSwitch && ModSettings.Any(dir);
             list.Add(m);
         }
         return list.OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();

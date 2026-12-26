@@ -37,6 +37,10 @@
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
 
+## Done in 0.13.0
+
+- [x] Change a mod's settings in the app
+
 ## Done in 0.12.0
 
 - [x] Mods can be updated from the app
@@ -82,11 +86,9 @@
 
 - [ ] Ideas from looking at Dirt Town Universal Mod Loader (smallloopworks, Nexus 77), the closest to Backhoe. Ideas only: it has no open source licence, and its page asks for permission. In this order
   - [ ] Safe start: if the game crashed while starting with mods, turn off the mod that was loading, and say which
-  - [ ] Change a mod's settings in the app instead of in Notepad
   - Later: an in-game menu, which needs drawing on screen, and starting another loader's version.dll beside ours, which is risky
   - Learn from its comments: an unknown game build and antivirus alarms are what people hit most. Both belong in the health check and the README
-- [ ] Put `game_build` and `page` in each mod's `mod.ini` with its next version, so Backhoe can warn before the game starts
-- [ ] Use the name Backhoe in the mods' own messages and READMEs, with their next versions
+- [ ] Put `page` in Drill Depth's `mod.ini` with its next version
 - [ ] Update the mods for new game builds
 
 ## Mod ideas

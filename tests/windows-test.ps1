@@ -283,6 +283,44 @@ Move-Item "$game\version.dll" "$game\version.away"
 Check 'it warns when the loader is missing' (@((Health) -like 'problem|The loader is missing*').Count -eq 1)
 Move-Item "$game\version.away" "$game\version.dll"
 
+# ---- Settings
+$config = "$game\mods\test-mod\config.ini"
+$keep = [IO.File]::ReadAllBytes($config)
+function Settings($set = '') {
+    if ($set) { Run $app "--set test-mod $set `"$answer`"" | Out-Null } else { Run $app "--settings test-mod `"$answer`"" | Out-Null }
+    $a = Get-Content $answer -Raw; Write-Host "    $a"; return $a
+}
+function Bytes($text) { [IO.File]::WriteAllBytes($config, [Text.Encoding]::GetEncoding(28591).GetBytes($text)) }
+function Text { return [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($config)) }
+$odd = [char]0xE9
+Bytes "; Caf$odd. How many`r`n[other]`r`nlimit = 1`r`n[settings]`r`n; The limit`r`n  limit=  6`r`nname = crew one`r`n`r`n[more]`r`nx = 2`r`n"
+$a = Settings
+Check 'settings are found without a description' ($a -like 'limit|limit|Number|*|6|The limit*' -and $a -like '*name|name|Text|*|crew one|*')
+Settings 'limit 5' | Out-Null
+Check 'changing one leaves the rest of the file alone' ((Text) -ceq "; Caf$odd. How many`r`n[other]`r`nlimit = 1`r`n[settings]`r`n; The limit`r`n  limit=  5`r`nname = crew one`r`n`r`n[more]`r`nx = 2`r`n")
+Check 'and the mod sees it' ((Play) -eq 5)
+$before = Text
+Check 'words are not taken for a number' ((Settings 'limit five') -like 'failed*not a whole number*')
+Check 'nor a setting the mod does not have' ((Settings 'nothing 5') -like 'failed*not a setting*')
+Check 'and then nothing changes' ((Text) -ceq $before -and -not (Test-Path "$config.new"))
+Set-Content "$game\mods\test-mod\settings.ini" "[limit]`r`nlabel = The limit`r`nhelp = How many.`r`nmin = 2`r`nmax = 8`r`ndefault = 7`r`n[loud]`r`ntype = switch`r`nlabel = Loud`r`ndefault = 0`r`n[bad key!]`r`nlabel = no"
+$a = Settings
+Check 'a description gives names, ranges and defaults' ($a -like 'limit|The limit|Number|2|8|7|5|How many.*' -and $a -like '*loud|Loud|Switch|0|1|0|0|*' -and $a -notlike '*bad key*' -and $a -notlike '*name|*')
+Check 'the range is kept' ((Settings 'limit 9') -like 'failed*2 to 8*' -and (Settings 'limit 1') -like 'failed*2 to 8*' -and (Text) -ceq $before)
+Settings 'loud 1' | Out-Null
+Check 'a setting that was not in the file is added to the right part' ((Text) -ceq "; Caf$odd. How many`r`n[other]`r`nlimit = 1`r`n[settings]`r`n; The limit`r`n  limit=  5`r`nname = crew one`r`nloud = 1`r`n`r`n[more]`r`nx = 2`r`n")
+Remove-Item $config
+Settings 'limit 4' | Out-Null
+Check 'a missing file is made' ((Text) -ceq "[settings]`r`nlimit = 4`r`n" -and (Play) -eq 4)
+Bytes "[settings]`nlimit = 3"
+Settings 'loud 1' | Out-Null
+Check 'a file with other line ends stays that way' ((Text) -ceq "[settings]`nlimit = 3`nloud = 1`n" -and (Play) -eq 3)
+(Get-Item $config).IsReadOnly = $true
+Settings 'limit 6' | Out-Null
+Check 'a read-only file can be changed' ((Play) -eq 6)
+Remove-Item "$game\mods\test-mod\settings.ini"
+[IO.File]::WriteAllBytes($config, $keep)
+
 # ---- Crew codes
 $code = Join-Path $env:TEMP 'code.txt'
 function CompareCode { Run $app "--compare-code `"$code`" `"$answer`"" | Out-Null; $l = Get-Content $answer; $l | ForEach-Object { Write-Host "    $_" }; return $l }
@@ -439,7 +477,7 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'mod-updates', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5') {
+foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5', 'settings 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"

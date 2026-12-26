@@ -49,6 +49,8 @@ Mods are programs with full access to your files. Only add ones you trust, and d
 
 Flip the switch next to a mod to turn it on or off. It counts from the next time the game starts.
 
+Click **Settings** on a mod to change how it works, such as the number of charges in More Dynamite. Mods without settings do not have the button. Changes count the next time the game starts.
+
 You can also do it by hand. **Open the mods folder** takes you there. It should look like this:
 
 ```
@@ -109,7 +111,8 @@ Dirt Town can only use one `version.dll`, so two loaders cannot run together. If
 1. Copy `mods/_template`. Give the folder and the `.cpp` file your mod's name.
 2. Write your mod. The whole API is one short header, [`sdk/mod_loader.h`](sdk/mod_loader.h): write to the log, read a setting, patch the game in memory, and take over one of its calls.
 3. Put your mod's name and version in `mod.ini`. The app and the log show them. If it only works on some game versions, list them under `game_build`. To let Backhoe update it, put its GitHub page under `page`, and give each release a tag such as `v1.2.0` and a zip named after the mod's folder.
-4. Run `python build.py`. Your mod is in `dist/mods`.
+4. If it has settings, put their values in `config.ini` and describe them in `settings.ini`. The template shows how. Backhoe makes the settings window from that.
+5. Run `python build.py`. Your mod is in `dist/mods`.
 
 Every patch lists the bytes it expects to find. The loader applies all of a mod's patches or none, and refuses if the game or another mod does not match.
 

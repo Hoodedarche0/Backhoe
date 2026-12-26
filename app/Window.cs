@@ -138,10 +138,14 @@ class MainWindow : Form
         };
         openMods.Click += delegate { OpenFolder(mods.ModsFolder); };
         modList.DrawItem += DrawMod;
-        modList.MouseMove += delegate(object o, MouseEventArgs e) { modList.Cursor = SwitchUnder(e.Location) >= 0 ? Cursors.Hand : Cursors.Default; };
-        modList.MouseUp += delegate(object o, MouseEventArgs e) { int i = SwitchUnder(e.Location); if (e.Button == MouseButtons.Left && i >= 0) Flip(i); };
+        modList.MouseMove += delegate(object o, MouseEventArgs e) { modList.Cursor = SwitchUnder(e.Location) >= 0 || SettingsUnder(e.Location) >= 0 ? Cursors.Hand : Cursors.Default; };
+        modList.MouseUp += delegate(object o, MouseEventArgs e) { if (e.Button != MouseButtons.Left) return;
+            int i = SwitchUnder(e.Location), s = SettingsUnder(e.Location);
+            if (i >= 0) Flip(i); else if (s >= 0) ChangeSettings(s);
+        };
         modList.KeyDown += delegate(object o, KeyEventArgs e)
         {
+            if (e.KeyCode == Keys.S && modList.SelectedIndex >= 0) { e.Handled = e.SuppressKeyPress = true; ChangeSettings(modList.SelectedIndex); return; }
             if (e.KeyCode != Keys.Space && e.KeyCode != Keys.Enter) return;
             e.Handled = e.SuppressKeyPress = true;
             Flip(modList.SelectedIndex);
@@ -415,6 +419,31 @@ class MainWindow : Form
         return i >= 0 && i < modItems.Count && modItems[i].CanSwitch && SwitchIn(modList.GetItemRectangle(i)).Contains(p) ? i : -1;
     }
 
+    static Rectangle SettingsIn(Rectangle row)
+    {
+        Rectangle s = SwitchIn(row);
+        return new Rectangle(s.X - Ui.S(100), s.Y, Ui.S(90), s.Height);
+    }
+
+    int SettingsUnder(Point p)
+    {
+        int i = modList.IndexFromPoint(p);
+        return i >= 0 && i < modItems.Count && modItems[i].HasSettings && SettingsIn(modList.GetItemRectangle(i)).Contains(p) ? i : -1;
+    }
+
+    void ChangeSettings(int i)
+    {
+        if (i < 0 || i >= modItems.Count || !modItems[i].HasSettings) return;
+        using (var w = SettingsFor(modItems[i])) w.ShowDialog(this);
+        ReloadMods();
+    }
+
+    SettingsWindow SettingsFor(ModInfo m)
+    {
+        string folder = Path.Combine(mods.ModsFolder, m.Folder);
+        return new SettingsWindow(m, folder, ModSettings.Load(folder), gameRunning);
+    }
+
     void Flip(int i)
     {
         if (i < 0 || i >= modItems.Count || !modItems[i].CanSwitch) return;
@@ -473,6 +502,16 @@ class MainWindow : Form
     // For pictures of the smaller windows.
     public Form PoseWindow(string how)
     {
+        if (how == "settings")
+        {
+            var sample = new List<Setting>
+            {
+                new Setting { Key = "a", Label = "Charges at once", Help = "How many loaded charges you can have. The game allows 3. Friends can pick their own number.", Min = 3, Max = 99, Default = "12", Value = "24" },
+                new Setting { Key = "b", Label = "Warning light", Help = "A switch, to show what one looks like.", Kind = SettingKind.Switch, Min = 0, Max = 1, Default = "1", Value = "1" },
+                new Setting { Key = "c", Label = "Crew name", Help = "Some words, to show what a text box looks like.", Kind = SettingKind.Text, Value = "Night shift" }
+            };
+            return new SettingsWindow(new ModInfo { Name = "Sample mod", Version = "" }, "", sample, false);
+        }
         if (how == "health") return new HealthWindow(() => CheckHealth(mods.List()));
         if (how != "crew") return null;
         var w = new CrewWindow(mods, gameBuild);
@@ -488,9 +527,17 @@ class MainWindow : Form
         ModInfo m = modItems[e.Index];
         bool broken = !m.CanSwitch && !m.Works;
         ModUpdate ready = newerMods.FirstOrDefault(u => u.Folder == m.Folder);
-        DrawNote(e, Ui.S(48), m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (ready == null ? "" : ". " + ready.Release.Version + " is ready"), broken ? Ui.Rust : Ui.FadedInk);
+        DrawNote(e, Ui.S(48), m.HasSettings ? Ui.S(188) : m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (ready == null ? "" : ". " + ready.Release.Version + " is ready"), broken ? Ui.Rust : Ui.FadedInk);
         Ui.Wheel(e.Graphics, e.Bounds.X + Ui.S(28), e.Bounds.Y + e.Bounds.Height / 2f, Ui.S(17), 0, m.Works);
         if (!m.CanSwitch) return;
+
+        if (m.HasSettings)
+        {
+            Rectangle s = SettingsIn(e.Bounds);
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            Ui.Fill(e.Graphics, s, Ui.S(6), Ui.Rubber);
+            Ui.Text(e.Graphics, "Settings", Ui.BodyBold, s, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+        }
 
         // a rocker switch
         Rectangle r = SwitchIn(e.Bounds);

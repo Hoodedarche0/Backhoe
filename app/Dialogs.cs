@@ -1,4 +1,4 @@
-// The two smaller windows: Health check and Crew code.
+// The smaller windows: Health check, Share my mods, and a mod's settings.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -7,15 +7,10 @@ using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 
-// A window of dirt with a sheet of job notes on it. Each note has a lamp, a heading and a line or two of text.
-class NotesWindow : Form
+// A small window of dirt. Escape closes it.
+class DirtWindow : Form
 {
-    protected class Row { public string First, Second; public bool Good; }
-
-    protected readonly Notes notes;
-    List<Row> rows = new List<Row>();
-
-    protected NotesWindow(string title, string heading, string whenEmpty, int width, int height, Rectangle sheet)
+    protected DirtWindow(string title, int width, int height)
     {
         Text = title;
         Font = Ui.Body;
@@ -27,9 +22,6 @@ class NotesWindow : Form
         DoubleBuffered = true;
         KeyPreview = true;
         KeyDown += delegate(object o, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); };
-        notes = new Notes(heading, whenEmpty, sheet, 66);
-        notes.List.DrawItem += DrawRow;
-        Controls.Add(notes);
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)
@@ -43,6 +35,22 @@ class NotesWindow : Form
         var l = new Label { Text = text, Bounds = place, Font = Ui.Body, ForeColor = Ui.Dust, BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
         Controls.Add(l);
         return l;
+    }
+}
+
+// With a sheet of job notes on it. Each note has a lamp, a heading and a line or two of text.
+class NotesWindow : DirtWindow
+{
+    protected class Row { public string First, Second; public bool Good; }
+
+    protected readonly Notes notes;
+    List<Row> rows = new List<Row>();
+
+    protected NotesWindow(string title, string heading, string whenEmpty, int width, int height, Rectangle sheet) : base(title, width, height)
+    {
+        notes = new Notes(heading, whenEmpty, sheet, 66);
+        notes.List.DrawItem += DrawRow;
+        Controls.Add(notes);
     }
 
     protected void Fill(IEnumerable<Row> newRows, int select)
@@ -197,5 +205,105 @@ class CrewWindow : NotesWindow
         if (crew == null) summary.Show(theirs.Text.Trim() == "" ? "Paste a friend's code first." : "That is not a whole crew code. Copy it again.", true);
         else summary.Show(crew.Count == 0 ? "Your friend has no mods on." : bad == 0 ? "You match. Ready to play together." : bad == 1 ? "One mod is different." : bad + " mods are different.", bad > 0);
         Fill(lines.Select(l => new Row { First = l.What, Second = l.Why, Good = l.Good }), -1);
+    }
+}
+
+// One line per setting: what it is, what it means, and a box or switch to change it.
+class SettingsWindow : DirtWindow
+{
+    readonly string folder;
+    readonly List<Setting> settings;
+    readonly Dictionary<Setting, Control> boxes = new Dictionary<Setting, Control>();
+    const int RowHeight = 84, Shown = 5;
+
+    static int SheetHeight(int count) { return 24 + RowHeight * Math.Min(count, Shown); }
+
+    public SettingsWindow(ModInfo mod, string folder, List<Setting> settings, bool playing) : base(mod.Name + " settings", 620, 68 + SheetHeight(settings.Count) + 116)
+    {
+        this.folder = folder;
+        this.settings = settings;
+        var top = new Lamp { Bounds = Ui.R(20, 16, 580, 40) };
+        top.Show(playing ? "Dirt Town is running. Changes count the next time it starts." : "Changes count the next time the game starts.", playing);
+        Controls.Add(top);
+
+        int sheet = SheetHeight(settings.Count);
+        var paper = new Panel { Bounds = Ui.R(20, 68, 580, sheet), BackColor = Ui.Paper, AutoScroll = true };
+        int width = 580 - (settings.Count > Shown ? 20 : 0);
+        for (int i = 0; i < settings.Count; i++)
+        {
+            Setting s = settings[i];
+            int y = 12 + i * RowHeight;
+            paper.Controls.Add(new Label { Text = s.Label, Bounds = Ui.R(18, y + 4, width - 200, 24), Font = Ui.NoteTitle, ForeColor = Ui.Ink, UseMnemonic = false, AutoEllipsis = true });
+            string range = s.Kind == SettingKind.Number && s.Min > -1000000 && s.Max < 1000000 ? s.Min + " to " + s.Max + ". " : "";
+            paper.Controls.Add(new Label { Text = range + s.Help, Bounds = Ui.R(18, y + 30, width - 200, 50), Font = Ui.Small, ForeColor = Ui.FadedInk, UseMnemonic = false, AutoEllipsis = true });
+            Control box = Box(s);
+            box.Bounds = Ui.R(width - 162, y + 20, 144, 36);
+            box.AccessibleName = s.Label;
+            box.AccessibleDescription = range + s.Help;
+            paper.Controls.Add(box);
+            boxes[s] = box;
+            Put(s, s.Value);
+        }
+        Controls.Add(paper);
+
+        int below = 68 + sheet + 14;
+        var save = new JobButton("&Save", Look.Yellow) { Bounds = Ui.R(20, below, 284, 54) };
+        var cancel = new JobButton("&Cancel", Look.Dark) { Bounds = Ui.R(316, below, 284, 54) };
+        save.Click += delegate { Save(); };
+        cancel.Click += delegate { Close(); };
+        var normal = new JobButton("&Back to the mod's own settings", Look.Quiet) { Bounds = Ui.R(20, below + 62, 300, 32), Visible = settings.Any(s => s.Default != null) };
+        normal.Click += delegate { foreach (Setting s in settings) if (s.Default != null) Put(s, s.Default); };
+        Controls.AddRange(new Control[] { save, cancel, normal });
+        AcceptButton = save;
+    }
+
+    static Control Box(Setting s)
+    {
+        if (s.Kind == SettingKind.Switch) return new CheckBox { Appearance = Appearance.Button, TextAlign = ContentAlignment.MiddleCenter, FlatStyle = FlatStyle.Flat, Font = Ui.BodyBold, ForeColor = Ui.Ink };
+        if (s.Kind == SettingKind.Text) return new TextBox { Font = Ui.NoteHeading, MaxLength = 60, ForeColor = Ui.Ink };
+        return new NumericUpDown { Font = Ui.NoteHeading, Minimum = s.Min, Maximum = s.Max, TextAlign = HorizontalAlignment.Center, ForeColor = Ui.Ink };
+    }
+
+    void Put(Setting s, string value)
+    {
+        Control c = boxes[s];
+        int n;
+        bool number = int.TryParse(value, out n);
+        var check = c as CheckBox;
+        var spin = c as NumericUpDown;
+        if (check != null)
+        {
+            check.CheckedChanged -= ShowSwitch;
+            check.CheckedChanged += ShowSwitch;
+            check.Checked = number && n != 0;
+            ShowSwitch(check, null);
+        }
+        else if (spin != null) spin.Value = Math.Max(s.Min, Math.Min(s.Max, number ? n : Math.Max(s.Min, 0)));
+        else c.Text = value;
+    }
+
+    static void ShowSwitch(object o, EventArgs e)
+    {
+        var c = (CheckBox)o;
+        c.Text = c.Checked ? "On" : "Off";
+        c.BackColor = c.FlatAppearance.CheckedBackColor = c.FlatAppearance.MouseOverBackColor = c.Checked ? Color.FromArgb(122, 200, 82) : Color.FromArgb(205, 195, 170);
+    }
+
+    string Get(Setting s)
+    {
+        var check = boxes[s] as CheckBox;
+        var spin = boxes[s] as NumericUpDown;
+        return check != null ? (check.Checked ? "1" : "0") : spin != null ? ((int)spin.Value).ToString(System.Globalization.CultureInfo.InvariantCulture) : boxes[s].Text.Trim();
+    }
+
+    void Save()
+    {
+        try
+        {
+            var changed = settings.Where(s => Get(s) != s.Value).ToDictionary(s => s.Key, s => Get(s));
+            if (changed.Count > 0) ModSettings.Save(folder, changed);
+            Close();
+        }
+        catch (Exception e) { MessageBox.Show(this, "The settings could not be saved. Nothing was changed.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 }

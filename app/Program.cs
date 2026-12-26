@@ -1,8 +1,8 @@
 // The Backhoe window. Saves tab: back up, restore, delete. Mods tab: what is installed.
 //
 // For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --list-mods <file.txt> | --mod-on <folder> | --mod-off <folder>
-//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew] [scale]
-//                         --play | --mod-list <file.txt> | --read-mod-release <file.json> <folder> <version> <owner/repo> <answer.txt> | --update-mods <answer.txt> [folder to get]
+//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew | settings] [scale]
+//                         --settings <folder> <answer.txt> | --set <folder> <key> <value> <answer.txt> | --play | --mod-list <file.txt> | --read-mod-release <file.json> <folder> <version> <owner/repo> <answer.txt> | --update-mods <answer.txt> [folder to get]
 //                         --add-mod <file.zip> <answer.txt> | --crew-code <file.txt> | --compare-code <code.txt> <answer.txt> | --health <answer.txt> [fix]
 //                         --update | --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
 // Exit codes: 0 done, 1 refused or failed.
@@ -20,7 +20,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Backhoe Mod Loader")]
 [assembly: AssemblyProduct("Backhoe Mod Loader")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.12.0.0")]
+[assembly: AssemblyVersion("0.13.0.0")]
 
 static class Program
 {
@@ -78,6 +78,19 @@ static class Program
             ModInfo mod = mods.List().FirstOrDefault(m => m.Folder == args[1]);
             if (mod == null) return 1;
             mods.Switch(mod, args[0] == "--mod-on");
+            return 0;
+        }
+        if ((args[0] == "--settings" && args.Length == 3) || (args[0] == "--set" && args.Length == 5))
+        {
+            string answer;
+            try
+            {
+                string folder = Path.Combine(new ModStore().ModsFolder, args[1]);
+                if (args[0] == "--set") ModSettings.Save(folder, new Dictionary<string, string> { { args[2], args[3] } });
+                answer = string.Join("\r\n", ModSettings.Load(folder).Select(s => s.Key + "|" + s.Label + "|" + s.Kind + "|" + s.Min + "|" + s.Max + "|" + s.Default + "|" + s.Value + "|" + s.Help));
+            }
+            catch (Exception e) { answer = "failed: " + e.Message; }
+            File.WriteAllText(args[args.Length - 1], answer);
             return 0;
         }
         if (args[0] == "--mod-list" && args.Length == 2)
