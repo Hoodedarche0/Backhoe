@@ -155,14 +155,22 @@ Check 'the mods list can be read' ((Run $app "--list-mods `"$listFile`"") -eq 0)
 $lines = Get-Content $listFile
 $lines | ForEach-Object { Write-Host "    $_" }
 Check 'it shows the name, version and state' ($lines -contains 'test-mod|Test Mod|1.2.3|On')
-Check 'it shows a mod that is off' (@($lines -like 'turned-off|turned-off||Off*').Count -eq 1)
+Check 'it shows a mod that is off' ($lines -contains 'turned-off|turned-off||Off')
 Check 'it explains a folder unzipped one level too deep' (@($lines -like 'nested|*move the inner nested folder up*').Count -eq 1)
 Check 'it explains a folder with no mod in it' (@($lines -like 'empty-one|*no empty-one.dll*').Count -eq 1)
 
-foreach ($tab in '', 'mods') {
-    $picture = Join-Path $env:TEMP "window$tab.png"
+Check 'a mod can be turned off' ((Run $app '--mod-off test-mod') -eq 0 -and (Test-Path "$game\mods\test-mod\disabled") -and (Play) -eq 4)
+Check 'and on again' ((Run $app '--mod-on test-mod') -eq 0 -and -not (Test-Path "$game\mods\test-mod\disabled") -and (Play) -eq 7)
+Check 'turning on what is on changes nothing' ((Run $app '--mod-on test-mod') -eq 0 -and (Play) -eq 7)
+(Get-Item "$game\mods\turned-off\disabled").IsReadOnly = $true
+Check 'a read-only mark can be removed too' ((Run $app '--mod-on turned-off') -eq 0 -and -not (Test-Path "$game\mods\turned-off\disabled"))
+Check 'a broken mod or another folder cannot be switched' ((Run $app '--mod-off nested') -eq 1 -and (Run $app '--mod-off ..') -eq 1 -and -not (Test-Path "$game\disabled") -and -not (Test-Path "$game\mods\nested\disabled"))
+Set-Content "$game\mods\turned-off\disabled" ''
+
+foreach ($tab in 'saves', 'mods', 'busy', 'mods 1.5') {
+    $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
-    Write-Host "PICTURE$tab $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"
+    Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"
 }
 
 $count = (Names).Count

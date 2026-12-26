@@ -99,7 +99,7 @@ powershell -ExecutionPolicy Bypass -File app\build.ps1
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
 ```
 
-The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.7.0` publishes a release.
+The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.8.0` publishes a release.
 
 ## Licence
 

@@ -1,0 +1,366 @@
+// The Mod Loader window. Saves: back up, restore, delete. Mods: what is installed, on or off.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+class MainWindow : Form
+{
+    public const string Title = "Mod Loader for Dirt Town";
+    const int W = 680, H = 690;    // everything below is laid out for this size, then scaled
+
+    readonly SaveStore store;
+    readonly ModStore mods = new ModStore();
+    readonly Bitmap backdrop;
+    readonly BeltSlot savesTab, modsTab;
+    readonly Panel savesPage = new Page(), modsPage = new Page();
+    readonly Lamp status = new Lamp(), modStatus = new Lamp();
+    readonly Notes backups, installed;
+    readonly ListBox list, modList;
+    readonly JobButton backUp, restore, delete, openMods;
+    readonly Timer watch = new Timer(), roll = new Timer();
+    List<Backup> items = new List<Backup>();
+    List<ModInfo> modItems = new List<ModInfo>();
+    bool busy, gameRunning;
+    string note, loaderNote = "";
+    bool loaderWarn;
+    float wheelAt = -20;
+
+    class Page : Panel { public Page() { DoubleBuffered = true; BackColor = Color.Transparent; } }
+
+    public MainWindow(SaveStore s, bool fixedScale)
+    {
+        store = s;
+        if (!fixedScale)
+        {
+            using (Graphics g = CreateGraphics()) Ui.Scale = g.DpiX / 96f;
+            // Fit small screens too.
+            Ui.Scale = Math.Min(Ui.Scale, (Screen.PrimaryScreen.WorkingArea.Height - 48) / (float)H);
+        }
+        Ui.MakeFonts();
+        Text = Title;
+        Font = Ui.Body;
+        AutoScaleMode = AutoScaleMode.None;
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        MaximizeBox = false;
+        ClientSize = new Size(Ui.S(W), Ui.S(H));
+        StartPosition = FormStartPosition.CenterScreen;
+        DoubleBuffered = true;
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+
+        backdrop = new Bitmap(ClientSize.Width, ClientSize.Height);
+        using (var art = new Bitmap(Assembly.GetExecutingAssembly().GetManifestResourceStream("backdrop.png")))
+        using (Graphics g = Graphics.FromImage(backdrop))
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(art, new Rectangle(Point.Empty, ClientSize));
+        }
+
+        // ---- the tool belt
+        var belt = new Belt { Bounds = Ui.R(180, 131, 320, 46) };
+        savesTab = new BeltSlot("&Saves", false) { Bounds = Ui.R(6, 5, 153, 36), Checked = true };
+        modsTab = new BeltSlot("&Mods", true) { Bounds = Ui.R(161, 5, 153, 36) };
+        savesTab.CheckedChanged += delegate { ShowPage(); };
+        belt.Controls.Add(savesTab);
+        belt.Controls.Add(modsTab);
+
+        // ---- saves
+        backUp = new JobButton("&Back up my saves now", Look.Yellow) { Bounds = Ui.R(24, 48, 632, 54) };
+        backups = new Notes("Your backups, newest first", "No backups yet. Click the yellow button to make your first one.", Ui.R(24, 112, 636, 226), 46);
+        list = backups.List;
+        restore = new JobButton("&Restore the selected backup", Look.Dark) { Bounds = Ui.R(24, 346, 632, 54) };
+        var open = new JobButton("&Open the backup folder", Look.Quiet) { Bounds = Ui.R(24, 408, 200, 32) };
+        delete = new JobButton("&Delete the selected backup", Look.Quiet) { Bounds = Ui.R(436, 408, 220, 32), TextAlign = ContentAlignment.MiddleRight };
+        status.Bounds = Ui.R(24, 0, 632, 40);
+        backUp.Click += async delegate { await BackUp(); };
+        restore.Click += async delegate { await RestoreSelected(); };
+        delete.Click += async delegate { await DeleteSelected(); };
+        open.Click += delegate { OpenFolder(store.BackupFolder); };
+        list.DrawItem += DrawBackup;
+        list.SelectedIndexChanged += delegate { UpdateState(); };
+        list.KeyDown += async delegate(object o, KeyEventArgs e) { if (e.KeyCode == Keys.Delete && delete.Enabled) await DeleteSelected(); };
+        savesPage.Controls.AddRange(new Control[] { status, backUp, backups, restore, open, delete });
+
+        // ---- mods
+        installed = new Notes("Installed mods", "No mods yet. Open the mods folder and put a mod's folder in it.", Ui.R(24, 48, 636, 290), 58);
+        modList = installed.List;
+        openMods = new JobButton("&Open the mods folder", Look.Yellow) { Bounds = Ui.R(24, 346, 632, 54) };
+        modStatus.Bounds = Ui.R(24, 0, 632, 40);
+        var tip = new Label
+        {
+            Text = "To add a mod, put its folder in the mods folder.", Bounds = Ui.R(24, 408, 632, 32),
+            Font = Ui.Body, ForeColor = Ui.Dust, BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleLeft
+        };
+        openMods.Click += delegate { OpenFolder(mods.ModsFolder); };
+        modList.DrawItem += DrawMod;
+        modList.MouseMove += delegate(object o, MouseEventArgs e) { modList.Cursor = SwitchUnder(e.Location) >= 0 ? Cursors.Hand : Cursors.Default; };
+        modList.MouseUp += delegate(object o, MouseEventArgs e) { int i = SwitchUnder(e.Location); if (e.Button == MouseButtons.Left && i >= 0) Flip(i); };
+        modList.KeyDown += delegate(object o, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Space && e.KeyCode != Keys.Enter) return;
+            e.Handled = e.SuppressKeyPress = true;
+            Flip(modList.SelectedIndex);
+        };
+        modsPage.Controls.AddRange(new Control[] { modStatus, installed, openMods, tip });
+
+        savesPage.Bounds = modsPage.Bounds = Ui.R(0, 188, W, 446);
+        Controls.AddRange(new Control[] { belt, savesPage, modsPage });
+
+        FormClosing += delegate(object o, FormClosingEventArgs e)
+        {
+            if (!busy || e.CloseReason != CloseReason.UserClosing) return;
+            e.Cancel = true;
+            Say("Please wait. This window can be closed when it is finished.", MessageBoxIcon.Information);
+        };
+        watch.Interval = 1000;
+        watch.Tick += delegate { UpdateState(); };
+        watch.Start();
+        // While it works, a wheel rolls along the tracks.
+        roll.Interval = 30;
+        roll.Tick += delegate { wheelAt = wheelAt > W + 20 ? -20 : wheelAt + 5; Invalidate(Tracks); };
+        // Look again whenever the person comes back, for example after adding a mod in Explorer.
+        Activated += delegate { ReloadMods(); };
+        ShowPage();
+        Reload(null);
+        ReloadMods();
+    }
+
+    // For pictures of the window.
+    public void Pose(string how)
+    {
+        if (how == "mods") modsTab.Checked = true;
+        if (how == "busy") { busy = true; note = "Backing up your saves..."; wheelAt = 120; UpdateState(); Refresh(); }
+    }
+
+    void ShowPage()
+    {
+        savesPage.Visible = savesTab.Checked;
+        modsPage.Visible = !savesTab.Checked;
+        if (modsPage.Visible) ReloadMods();
+    }
+
+    Rectangle Tracks { get { return Ui.R(0, 126, W, 58); } }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        if (backdrop == null) { base.OnPaintBackground(e); return; }
+        e.Graphics.DrawImageUnscaled(backdrop, 0, 0);
+        const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+        Ui.Text(e.Graphics, "Mod Loader", Ui.TitleFont, Ui.R(24, 14, 380, 50), Color.FromArgb(52, 34, 20), flags);
+        Ui.Text(e.Graphics, "for Dirt Town", Ui.SubTitle, Ui.R(27, 60, 300, 24), Color.FromArgb(52, 34, 20), flags);
+        if (busy) Ui.Wheel(e.Graphics, Ui.S(wheelAt), Ui.S(154), Ui.S(20), wheelAt * 57.3f / 20, true);
+    }
+
+    // ---- the buttons --------------------------------------------------------
+    async Task BackUp()
+    {
+        Backup made = null;
+        if (!await Work("Backing up your saves...", delegate { made = store.MakeBackup(); })) return;
+        note = "Done. Your saves are backed up.";
+        Reload(made.Path);
+    }
+
+    async Task RestoreSelected()
+    {
+        if (list.SelectedIndex < 0) return;
+        Backup b = items[list.SelectedIndex];
+        string ask = "Go back to your saves from " + When(b.When) + "?\n\n" +
+                     "Your current saves are backed up first, so you can undo this.";
+        if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        Backup safety = null;
+        bool ok = await Work("Restoring your saves. Do not start the game yet...", delegate { safety = store.Restore(b); });
+        if (ok) note = "Done. Your saves are back to " + When(b.When) + ".";
+        Reload(b.Path);
+        if (!ok) return;
+        Say("Your saves are back to " + When(b.When) + ". You can start Dirt Town now.\n\n" +
+            "If Steam asks which saves to keep, choose the ones on this PC." +
+            (safety == null ? "" : "\n\nChanged your mind? Restore the backup marked \"Before a restore\"."), MessageBoxIcon.Information);
+    }
+
+    async Task DeleteSelected()
+    {
+        if (list.SelectedIndex < 0) return;
+        Backup b = items[list.SelectedIndex];
+        string ask = "Delete the backup from " + When(b.When) + "?\n\n" +
+                     (items.Count == 1 ? "This is your ONLY backup.\n\n" : "") +
+                     "Your current saves are not touched. The backup goes to the Recycle Bin.";
+        if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (await Work("Deleting the backup...", delegate { store.Delete(b); })) note = "Done. The backup is in the Recycle Bin.";
+        Reload(null);
+    }
+
+    async Task<bool> Work(string what, Action job)
+    {
+        busy = true;
+        note = what;
+        roll.Start();
+        UpdateState();
+        string problem = null;
+        try { await Task.Run(job); }
+        catch (Exception e) { problem = e is SaveException ? e.Message : "Something went wrong.\n\n" + e.Message; }
+        busy = false;
+        note = null;
+        roll.Stop();
+        Invalidate(Tracks);
+        UpdateState();
+        if (problem == null) return true;
+        Say(problem, MessageBoxIcon.Warning);
+        return false;
+    }
+
+    // ---- what is on screen --------------------------------------------------
+    void Reload(string select)
+    {
+        try { items = store.List(); }
+        catch (Exception e) { items = new List<Backup>(); note = "Your backups could not be read: " + e.Message; }
+        list.BeginUpdate();
+        list.Items.Clear();
+        foreach (Backup b in items) list.Items.Add(When(b.When) + ", " + Details(b));
+        int pick = items.FindIndex(b => b.Path == select);
+        if (pick < 0) pick = items.FindIndex(b => !b.BeforeRestore);
+        if (pick < 0 && items.Count > 0) pick = 0;
+        list.SelectedIndex = pick;
+        list.EndUpdate();
+        list.Visible = items.Count > 0;
+        backups.Empty.Visible = items.Count == 0;
+        UpdateState();
+    }
+
+    void UpdateState()
+    {
+        gameRunning = SaveStore.GameIsRunning();
+        bool ready = !busy && !gameRunning;
+        backUp.Enabled = ready;
+        restore.Enabled = ready && list.SelectedIndex >= 0;
+        delete.Enabled = !busy && list.SelectedIndex >= 0;    // safe while the game runs: it never reads backups
+        list.Enabled = !busy;
+        status.Show(busy ? note : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : note ?? "Ready. Dirt Town is closed.", gameRunning && !busy);
+        bool wait = gameRunning && !loaderWarn;
+        modStatus.Show(wait ? "Dirt Town is running. Changes here count the next time it starts." : loaderNote, wait || loaderWarn);
+    }
+
+    void DrawBackup(object sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= items.Count) return;
+        Backup b = items[e.Index];
+        DrawNote(e, 0, 0, When(b.When), Details(b), Ui.FadedInk);
+    }
+
+    // Two lines on the paper. The picked one is marked with a highlighter.
+    static void DrawNote(DrawItemEventArgs e, int left, int right, string first, string second, Color ink)
+    {
+        bool picked = (e.State & DrawItemState.Selected) != 0;
+        using (var back = new SolidBrush(picked ? Ui.Marker : Ui.Paper)) e.Graphics.FillRectangle(back, e.Bounds);
+        int line = Ui.S(21), x = e.Bounds.X + left + Ui.S(8), width = e.Bounds.Width - left - right - Ui.S(16), y = e.Bounds.Y + (e.Bounds.Height - line * 2) / 2;
+        const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+        Ui.Text(e.Graphics, first, Ui.NoteTitle, new Rectangle(x, y, width, line), Ui.Ink, flags);
+        Ui.Text(e.Graphics, second, Ui.Small, new Rectangle(x, y + line, width, line), picked && ink == Ui.FadedInk ? Ui.Ink : ink, flags);
+        if (!picked)
+            using (var rule = new Pen(Color.FromArgb(214, 194, 142))) e.Graphics.DrawLine(rule, e.Bounds.X, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+        if ((e.State & DrawItemState.Focus) != 0 && (e.State & DrawItemState.NoFocusRect) == 0) ControlPaint.DrawFocusRectangle(e.Graphics, e.Bounds);
+    }
+
+    // ---- mods ---------------------------------------------------------------
+    static Rectangle SwitchIn(Rectangle row)
+    {
+        int w = Ui.S(74), h = Ui.S(30);
+        return new Rectangle(row.Right - w - Ui.S(10), row.Y + (row.Height - h) / 2, w, h);
+    }
+
+    int SwitchUnder(Point p)
+    {
+        int i = modList.IndexFromPoint(p);
+        return i >= 0 && i < modItems.Count && modItems[i].CanSwitch && SwitchIn(modList.GetItemRectangle(i)).Contains(p) ? i : -1;
+    }
+
+    void Flip(int i)
+    {
+        if (i < 0 || i >= modItems.Count || !modItems[i].CanSwitch) return;
+        try { mods.Switch(modItems[i], !modItems[i].Works); }
+        catch (Exception e) { Say("The mod could not be switched.\n\n" + e.Message, MessageBoxIcon.Warning); }
+        ReloadMods();
+    }
+
+    void DrawMod(object sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= modItems.Count) return;
+        ModInfo m = modItems[e.Index];
+        bool broken = !m.CanSwitch && !m.Works;
+        DrawNote(e, Ui.S(48), m.CanSwitch ? Ui.S(88) : 0, m.Name, (m.Version == "" ? "Version not given" : "Version " + m.Version) + (broken ? ". " + m.State : ""), broken ? Ui.Rust : Ui.FadedInk);
+        Ui.Wheel(e.Graphics, e.Bounds.X + Ui.S(28), e.Bounds.Y + e.Bounds.Height / 2f, Ui.S(17), 0, m.Works);
+        if (!m.CanSwitch) return;
+
+        // a rocker switch
+        Rectangle r = SwitchIn(e.Bounds);
+        Graphics g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        Ui.Fill(g, r, Ui.S(6), Ui.Rubber);
+        int gap = Ui.S(3), half = r.Width / 2;
+        var knob = new Rectangle(m.Works ? r.X + half - gap : r.X + gap, r.Y + gap, half, r.Height - gap * 2);
+        Ui.Fill(g, knob, Ui.S(4), m.Works ? Color.FromArgb(122, 200, 82) : Color.FromArgb(190, 180, 166));
+        Ui.Text(g, m.Works ? "On" : "Off", Ui.BodyBold, knob, Color.FromArgb(28, 24, 18), TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+        g.SmoothingMode = SmoothingMode.Default;
+    }
+
+    void ReloadMods()
+    {
+        string problem = null, version = null;
+        var found = new List<ModInfo>();
+        try
+        {
+            if (!mods.GameFound) problem = "The Dirt Town folder was not found. Run ModLoaderSetup.exe again.";
+            else
+            {
+                found = mods.List();
+                version = mods.LoaderVersion();
+                if (version == null) problem = "The loader is missing, so no mods will run. Run ModLoaderSetup.exe again.";
+                else if (version == "") problem = "A different mod loader is in the game folder. Run ModLoaderSetup.exe again.";
+            }
+        }
+        catch (Exception e) { problem = "The mods folder could not be read: " + e.Message; }
+        int on = found.Count(m => m.Works);
+        loaderNote = problem ?? "Loader " + version + " is installed. " + (found.Count == 0 ? "No mods yet." : on + " of " + found.Count + (found.Count == 1 ? " mod is on." : " mods are on."));
+        loaderWarn = problem != null;
+        openMods.Enabled = mods.GameFound;
+        int keep = modList.SelectedIndex, top = modList.TopIndex;
+        modItems = found;
+        modList.BeginUpdate();
+        modList.Items.Clear();
+        foreach (ModInfo m in modItems) modList.Items.Add(m.Name + " " + m.Version + ", " + m.State);
+        if (keep < modItems.Count) modList.SelectedIndex = keep;
+        if (top >= 0 && top < modItems.Count) modList.TopIndex = top;
+        modList.EndUpdate();
+        modList.Visible = modItems.Count > 0;
+        installed.Empty.Visible = modItems.Count == 0;
+        UpdateState();
+    }
+
+    static string When(DateTime t)
+    {
+        string day = t.Date == DateTime.Today ? "Today" : t.Date == DateTime.Today.AddDays(-1) ? "Yesterday" : t.ToString("D");
+        return day + " at " + t.ToString("T");
+    }
+    static string Details(Backup b)
+    {
+        string size = b.Bytes >= 1 << 20 ? (b.Bytes / 1048576.0).ToString("0.#") + " MB" : Math.Max(1, b.Bytes / 1024) + " KB";
+        return (b.BeforeRestore ? "Before a restore, made automatically. " : "") + b.Files + (b.Files == 1 ? " file, " : " files, ") + size;
+    }
+
+    void OpenFolder(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception e) { Say("The folder could not be opened.\n\n" + e.Message, MessageBoxIcon.Warning); }
+    }
+    void Say(string text, MessageBoxIcon icon) { MessageBox.Show(this, text, Title, MessageBoxButtons.OK, icon); }
+}

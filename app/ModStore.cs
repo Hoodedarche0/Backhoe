@@ -1,4 +1,4 @@
-// Finds the game folder and lists the mods in it. Reads only, never changes a mod.
+// Finds the game folder and lists the mods in it. Turns them on and off, and changes nothing else.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,7 +9,8 @@ using Microsoft.Win32;
 public class ModInfo
 {
     public string Folder, Name, Version, State;
-    public bool Works;    // the loader will run it
+    public bool Works;       // the loader will run it
+    public bool CanSwitch;   // it can be turned on or off here
 }
 
 public class ModStore
@@ -55,9 +56,10 @@ public class ModStore
             if (folder.StartsWith("_")) m.State = "Off, because the folder name starts with _";
             else if (File.Exists(Path.Combine(dir, folder + ".dll")))
             {
-                bool off = File.Exists(Path.Combine(dir, "disabled"));
-                m.State = off ? "Off, because of the file named disabled" : "On";
-                m.Works = !off;
+                string mark = Path.Combine(dir, "disabled");
+                m.Works = !File.Exists(mark) && !Directory.Exists(mark);
+                m.CanSwitch = !Directory.Exists(mark);
+                m.State = m.Works ? "On" : "Off";
             }
             else if (File.Exists(Path.Combine(dir, folder, folder + ".dll")))
                 m.State = "Will not load: move the inner " + folder + " folder up one level";
@@ -65,6 +67,18 @@ public class ModStore
             list.Add(m);
         }
         return list.OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    // The loader skips a mod that has a file named "disabled" in its folder. That file is all this touches.
+    public void Switch(ModInfo mod, bool on)
+    {
+        ModInfo now = List().FirstOrDefault(m => m.Folder == mod.Folder);
+        if (now == null || !now.CanSwitch) throw new IOException("This mod has changed or is gone. Look at the list again.");
+        string mark = Path.Combine(ModsFolder, now.Folder, "disabled");
+        if (!on) { if (!File.Exists(mark)) File.WriteAllText(mark, ""); return; }
+        if (!File.Exists(mark)) return;
+        File.SetAttributes(mark, FileAttributes.Normal);
+        File.Delete(mark);
     }
 
     // [mod]
