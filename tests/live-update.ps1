@@ -1,42 +1,39 @@
-# Run after a release: builds the app as an old version and lets it update itself from GitHub.
+# Run after a release: installs older versions from GitHub, the real ones, and lets each update itself.
 # Only for a throwaway build machine. It installs Backhoe for the current user.
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'This is only for the build machine.' }
 $root = Split-Path $PSScriptRoot
-$Expect = [regex]::Match((Get-Content "$root\loader\loader.cpp" -Raw), 'Backhoe Mod Loader (\d+\.\d+\.\d+)').Groups[1].Value
+$expect = [regex]::Match((Get-Content "$root\loader\loader.cpp" -Raw), 'Backhoe Mod Loader (\d+\.\d+\.\d+)').Groups[1].Value
 python "$root\build.py" --test
 if ($LASTEXITCODE) { throw 'The build failed.' }
-
-$source = "$root\app\Program.cs"
-(Get-Content $source -Raw) -replace 'AssemblyVersion\("[0-9.]+"\)', 'AssemblyVersion("0.0.1.0")' | Set-Content $source
-& "$root\app\build.ps1"
 
 $game = Join-Path $env:TEMP 'Dirt Town Test'
 New-Item $game -ItemType Directory -Force | Out-Null
 Copy-Item "$root\build\test\dirttown.exe" $game
-# What setup would have left behind.
-$settings = 'HKCU:\Software\Mod Loader for Dirt Town'
-New-Item $settings -Force | Out-Null
-Set-ItemProperty $settings GameFolder $game
-$uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6C1C6E0B-6D0F-4C7E-9B0E-5C0A7B5D2F41}_is1'
-New-Item $uninstall -Force | Out-Null
-Set-ItemProperty $uninstall 'Inno Setup: App Path' $game
-
-$app = "$root\dist\Backhoe.exe"
+$app = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town\Backhoe.exe"
 $answer = Join-Path $env:TEMP 'answer.txt'
-Start-Process $app "--check-for-update `"$answer`"" -Wait
-Write-Host "GitHub offers: $(Get-Content $answer -Raw)"
-# Not -Wait: that would also wait for the updated app, which stays open.
-$p = Start-Process $app '--update' -PassThru
-$null = $p.Handle
-if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw 'The old version could not update itself.' }
+function Version($file) { return [Diagnostics.FileVersionInfo]::GetVersionInfo($file).ProductVersion }
 
-$new = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town\Backhoe.exe"
-for ($i = 0; $i -lt 120 -and -not (Get-Process Backhoe -ErrorAction SilentlyContinue | Where-Object Path -eq $new); $i++) { Start-Sleep 1 }
-$running = Get-Process Backhoe -ErrorAction SilentlyContinue | Where-Object Path -eq $new
-if (-not $running) { throw 'The updated app did not open.' }
-$got = [Diagnostics.FileVersionInfo]::GetVersionInfo($new).ProductVersion
-$loader = [Diagnostics.FileVersionInfo]::GetVersionInfo("$game\version.dll").ProductVersion
-$running | Stop-Process
-if ($got -notlike "$Expect*" -or $loader -notlike "$Expect*") { throw "Expected $Expect, but got app $got and loader $loader." }
-Write-Host "ok: version 0.0.1 found, downloaded and installed $Expect from GitHub, and opened again"
+# 0.9.1 was the first that could update itself. 0.14.0 was the last one called a mod loader.
+foreach ($old in '0.9.1', '0.14.0') {
+    $setup = Join-Path $env:TEMP "BackhoeSetup-$old.exe"
+    Invoke-WebRequest "https://github.com/Hoodedarche0/Backhoe/releases/download/v$old/BackhoeSetup.exe" -OutFile $setup
+    # Not -Wait: that would also wait for an app that setup opens.
+    $p = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$game`"" -PassThru
+    $null = $p.Handle
+    if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw "Version $old could not be installed." }
+    if ((Version $app) -notlike "$old*") { throw "Expected $old, but got $(Version $app)." }
+
+    Start-Process $app "--check-for-update `"$answer`"" -Wait
+    Write-Host "GitHub offers ${old}: $(Get-Content $answer -Raw)"
+    $p = Start-Process $app '--update' -PassThru
+    $null = $p.Handle
+    if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw "Version $old could not update itself." }
+    for ($i = 0; $i -lt 120 -and -not (Get-Process Backhoe -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+    $running = Get-Process Backhoe -ErrorAction SilentlyContinue
+    if (-not $running) { throw 'The updated app did not open.' }
+    $running | Stop-Process
+    Start-Sleep 3
+    if ((Version $app) -notlike "$expect*" -or (Version "$game\version.dll") -notlike "$expect*") { throw "Expected $expect, but got app $(Version $app) and loader $(Version "$game\version.dll")." }
+    Write-Host "ok: version $old found, downloaded and installed $expect from GitHub, and opened again"
+}

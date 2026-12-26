@@ -2,7 +2,7 @@
 
 # Backhoe
 
-A mod loader that digs around in the back end, so you can add mods to [Dirt Town](https://store.steampowered.com/app/5275590/Dirt_Town/) without changing any game files. One small installer, Windows 10 and 11.
+**The mod manager for [Dirt Town](https://store.steampowered.com/app/5275590/Dirt_Town/).** Add, update, share and switch mods, back up your saves, and play, all from one window. No game files are changed. One small installer, Windows 10 and 11.
 
 > **Early test build.** Every change is tested automatically on Windows with a stand-in game. It has also run the real game, with five players. Expect rough edges, and tell us about them under Issues.
 
@@ -14,15 +14,20 @@ A mod loader that digs around in the back end, so you can add mods to [Dirt Town
 
 Windows may say **"Windows protected your PC"** because the installer is not code signed. If you got it from this repository, choose **More info**, then **Run anyway**.
 
-There is no admin prompt. The loader installs for your Windows account only.
+There is no admin prompt. Backhoe installs for your Windows account only.
 
 ## Play
 
-Open Backhoe and click **Play**. It starts the game through Steam, so cloud saves and joining friends work as always. Starting it from Steam yourself works just as well: your mods run either way.
+Open Backhoe and click **Play**. It starts the game through Steam, so cloud saves and joining friends work as always. Starting it from Steam yourself works too: your mods run either way.
+
+**Play** does two more things for you:
+
+- It backs up your saves first, if anything changed since the last backup. The newest 10 of these are kept. They are marked "Before playing", and other backups are never removed.
+- It warns you if the game was updated, or is about to be, and your mods are not ready for it. Those mods do nothing until they are updated. The game itself plays as normal.
 
 ## Back up and restore saves
 
-Close the game, open **Backhoe Mod Loader** from the desktop or Start menu, and use the **Saves** tab.
+Close the game, open **Backhoe Mod Manager** from the desktop or Start menu, and use the **Saves** tab.
 
 - **Back up my saves now** makes a new dated backup.
 - **Restore the selected backup** puts that one back. It asks first.
@@ -33,7 +38,7 @@ It is hard to go wrong:
 - Your current saves are backed up before every restore. To undo a restore, restore the backup marked "Before a restore".
 - The buttons are off while the game is running.
 - If a copy fails or the PC loses power part way, your saves stay as they were, or are put right the next time you open Backhoe.
-- Backups are only deleted when you ask, not even by uninstalling.
+- Apart from old "Before playing" ones, backups are only deleted when you ask, not even by uninstalling.
 
 If Steam asks which saves to keep after a restore, choose the ones on this PC.
 
@@ -52,6 +57,8 @@ Flip the switch next to a mod to turn it on or off. It counts from the next time
 Click **Settings** on a mod to change how it works, such as the number of charges in More Dynamite. Mods without settings do not have the button. Changes count the next time the game starts.
 
 **Presets** saves the mods that are on, with their settings, under a name, so you can switch between a solo set and a crew set. Using a preset never installs or removes a mod.
+
+**Remove the selected mod** sends a mod and its settings to the Recycle Bin. It asks first.
 
 ### If the game crashes while starting
 
@@ -88,21 +95,21 @@ If something is wrong, the top of the **Mods** tab says so. Click **Show me** or
 
 ## Updates
 
-Backhoe looks for a newer version when you open it. If there is one, a yellow button appears at the bottom of the window. Nothing is downloaded or installed until you click it and say yes.
+Backhoe looks for a newer version when you open it. If there is one, a yellow button appears at the bottom of the window. Click it to see what changed. Nothing is installed until you say yes.
 
 An update backs up your saves, keeps your mods and settings, and opens Backhoe again when it is done. Close the game first. **Turn off update checks** is at the bottom of the window.
 
-**Mods too:** if a mod has a newer version, the **Mods** tab says so. Click **Update** to get it. Your settings are kept. This works for mods that say which GitHub page they come from.
+**Mods too:** if a mod has a newer version, the **Mods** tab says so. Click **Update** to see what changed and get it. Your settings are kept. This works for mods that say which GitHub page they come from.
 
 ## Uninstall
 
-Close the game, then use **Settings > Apps > Installed apps** (Windows 11), **Settings > Apps** (Windows 10) or **Control Panel > Programs and Features**. Look for **Backhoe Mod Loader**.
+Close the game, then use **Settings > Apps > Installed apps** (Windows 11), **Settings > Apps** (Windows 10) or **Control Panel > Programs and Features**. Look for **Backhoe Mod Manager**.
 
 Your saves and save backups are not touched. Your mods stay in the `mods` folder and do nothing without the loader. Delete the folder if you do not want them.
 
 ## Other mod loaders
 
-Dirt Town can only use one `version.dll`, so two loaders cannot run together. If setup finds another one, it sets it aside and puts it back when you uninstall. Mods made for other loaders do not work with this one.
+Backhoe comes with its own mod loader, the small `version.dll` in the game's folder. Dirt Town can only use one, so two loaders cannot run together. If setup finds another one, it sets it aside and puts it back when you uninstall. Mods made for other loaders do not work with Backhoe.
 
 ## If something goes wrong
 
@@ -150,7 +157,7 @@ Releases are not signed yet. That is planned for later. Until then, Windows warn
 
 Backhoe collects nothing about you, and has no accounts or statistics. Its log and your save backups stay on your PC.
 
-When you open the app, it asks GitHub for the newest version of Backhoe and of your mods that have a GitHub page. No information about you or your PC is added to that request, but GitHub sees your IP address, as any website does ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). You can turn this off at the bottom of the window. The loader inside the game never goes online. Mods are separate programs and can behave differently.
+When you open the app, it asks GitHub for the newest version of Backhoe and of your mods that have a GitHub page, and for the list of changes when you look at an update. No information about you or your PC is added to that request, but GitHub sees your IP address, as any website does ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). You can turn this off at the bottom of the window. The loader inside the game never goes online. Mods are separate programs and can behave differently.
 
 ## Licence
 

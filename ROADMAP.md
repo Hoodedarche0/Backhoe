@@ -30,13 +30,41 @@
     - [x] Product name and version inside `version.dll`. The app has them already
     - [ ] Two-factor sign-in on GitHub and SignPath
     - [ ] Signs that the project is known and trusted: their form requires links to downloads, discussions or articles
-    - [ ] A name that a web search finds. Backhoe Mod Loader is distinct, but nothing public mentions it yet
+    - [ ] A name that a web search finds. Backhoe Mod Manager is distinct, but nothing public mentions it yet
     - [ ] Make the app refuse unsigned updates once releases are signed, in `app/Updater.cs`
     - [ ] The owner fills in https://signpath.org/apply. It asks for a first and last name, an email, and agreement to their code of conduct
 - [ ] **Keep Microsoft Defender happy.** There is no Defender certificate to buy. What helps:
   - Code signing, above
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
+
+## Done in 0.15.0
+
+- [x] New name: Backhoe Mod Manager. That is how it is presented from now on. The loader is one part of it
+  - The installer's hidden product name stays "Backhoe Mod Loader" for good: versions up to 0.14.0 refuse to update from anything else. SignPath wants one product name in every file, so settle this before signing
+- [x] Play backs up the saves first, if they changed, and keeps the newest 10
+- [x] Remove a mod from the app
+- [x] What is new, before updating
+- [x] A warning on Play when the game was updated and the mods were not
+
+## Next: 0.16.0
+
+- [ ] **Get mods:** a page in the app that lists our mods, a line about each, and an Add button
+- [ ] **Report a problem:** one button that makes a zip with the loader log, the mod list and the game version. No names and no Steam IDs
+- [ ] **Play with a preset:** pick one beside the Play button
+- [ ] **Name your backups**
+- [ ] **Go back a version:** keep the last copy of each mod, in case an update misbehaves
+
+## After 0.16.0
+
+- [ ] Notice a crew code on the clipboard, and open Share my mods with it filled in
+- [ ] Warn before playing without Big Crew if a save had more than four players. Find out first whether the save says so
+- [ ] Show each mod's logo and one line about it in the list
+- [ ] Offer to tidy up older automatic backups, after asking
+- [ ] Real screenshots on the GitHub page, with real mods
+- [ ] An in-game menu, to change settings without restarting. The biggest one: it has to draw inside the game, and each mod must be able to change while it runs
+- [ ] Steam Deck and Linux, only if someone needs it
+- [ ] Code signing, see above
 
 ## Done in 0.14.0
 
@@ -93,8 +121,7 @@
 ## Later
 
 - [ ] Ideas from looking at Dirt Town Universal Mod Loader (smallloopworks, Nexus 77), the closest to Backhoe. Ideas only: it has no open source licence, and its page asks for permission. In this order
-  - [ ] Steam Deck and Linux: the loader may work through Proton with a launch option, but the app is made for Windows. Only if someone needs it
-  - Later: an in-game menu, which needs drawing on screen, and starting another loader's version.dll beside ours, which is risky
+  - Starting another loader's `version.dll` beside ours is risky, so not planned
   - Learn from its comments: an unknown game build and antivirus alarms are what people hit most. Both belong in the health check and the README
 - [ ] Put `page` in Drill Depth's `mod.ini` with its next version
 - [ ] Update the mods for new game builds

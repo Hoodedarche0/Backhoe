@@ -1,4 +1,4 @@
-// SDK for Backhoe, a mod loader for Dirt Town. One header, plain C ABI. MIT licensed.
+// SDK for Backhoe, a mod manager for Dirt Town. One header, plain C ABI. MIT licensed.
 //
 // A mod is a 64-bit DLL at  <game>\mods\<name>\<name>.dll  that exports:
 //

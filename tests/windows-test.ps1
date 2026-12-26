@@ -25,12 +25,12 @@ Check 'setup refuses a folder without the game' ((Run $setup $quiet) -ne 0)
 Check 'and adds nothing to it' (-not (Test-Path "$game\version.dll"))
 
 Copy-Item (Join-Path $root 'build\test\dirttown.exe') $game
-# Signing needs the same product name and version in every file.
 $info = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root 'dist\version.dll'))
 $appInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root 'dist\Backhoe.exe'))
 $setupInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($setup)
 foreach ($i in $info, $appInfo, $setupInfo) { Write-Host "ok: details: $($i.ProductName.Trim()) | $($i.ProductVersion.Trim()) | $($i.CompanyName.Trim())" }
-Check 'all three files name the same product' (@($info, $appInfo, $setupInfo | ForEach-Object { $_.ProductName.Trim() } | Select-Object -Unique).Count -eq 1)
+Check 'the app and the loader have the new name' ($info.ProductName.Trim() -eq 'Backhoe Mod Manager' -and $appInfo.ProductName.Trim() -eq 'Backhoe Mod Manager')
+Check 'setup keeps the name that versions up to 0.14.0 will update from' ($setupInfo.ProductName.Trim() -eq 'Backhoe Mod Loader')
 Check 'all three files have the same version' (@($info, $appInfo, $setupInfo | ForEach-Object { ($_.ProductVersion.Trim() -replace '^(\d+\.\d+\.\d+).*', '$1') } | Select-Object -Unique).Count -eq 1)
 Check 'all three files name the same maker' (@($info, $appInfo, $setupInfo | ForEach-Object { $_.CompanyName.Trim() } | Select-Object -Unique).Count -eq 1)
 
@@ -67,7 +67,7 @@ foreach ($f in 'saves\site one\deep\world.save', 'saves\empty.save', 'owned.toml
 Check 'photos and downloaded mods are left out' (-not (Test-Path "$($copy[0].FullName)\1234\photos") -and -not (Test-Path "$($copy[0].FullName)\1234\workshop-mods"))
 Check 'so are debug dumps and logs' (-not (Test-Path "$($copy[0].FullName)\1234\dumps") -and -not (Test-Path "$($copy[0].FullName)\1234\log"))
 $entry = Get-ItemProperty $uninstallKey
-Check 'it is in the Windows apps list' ($entry.DisplayName -eq 'Backhoe Mod Loader')
+Check 'it is in the Windows apps list' ($entry.DisplayName -eq 'Backhoe Mod Manager')
 Write-Host "    version $($entry.DisplayVersion), publisher $($entry.Publisher)"
 
 Copy-Item (Join-Path $root 'build\test\mods\test-mod') "$game\mods" -Recurse
@@ -89,10 +89,14 @@ Set-Content "$desktop\Dirt Town Save Manager.lnk" 'from 0.4.0'
 $oldGroup = Join-Path ([Environment]::GetFolderPath('Programs')) 'Mod Loader for Dirt Town'
 New-Item $oldGroup -ItemType Directory -Force | Out-Null
 Set-Content "$oldGroup\Mod Loader for Dirt Town.lnk", "$desktop\Mod Loader for Dirt Town.lnk", "$programs\ModLoader.exe" 'from 0.8.0'
+$loaderGroup = Join-Path ([Environment]::GetFolderPath('Programs')) 'Backhoe Mod Loader'
+New-Item $loaderGroup -ItemType Directory -Force | Out-Null
+Set-Content "$loaderGroup\Backhoe Mod Loader.lnk", "$desktop\Backhoe Mod Loader.lnk" 'from 0.14.0'
 [IO.File]::WriteAllText("$game\version.dll", 'pretend loader. Mod Loader for Dirt Town 0.8.0')
 Check 'installing again over the top succeeds' ((Run $setup $quiet) -eq 0)
 Check 'the old Save Manager app and shortcut are replaced' (-not (Test-Path "$programs\DirtTownSaveManager.exe") -and -not (Test-Path "$desktop\Dirt Town Save Manager.lnk"))
-Check 'and so are the ones from when it was called Mod Loader' (-not (Test-Path $oldGroup) -and -not (Test-Path "$desktop\Mod Loader for Dirt Town.lnk") -and -not (Test-Path "$programs\ModLoader.exe") -and (Test-Path "$desktop\Backhoe Mod Loader.lnk"))
+Check 'and so are the ones from when it was called Mod Loader' (-not (Test-Path $oldGroup) -and -not (Test-Path "$desktop\Mod Loader for Dirt Town.lnk") -and -not (Test-Path "$programs\ModLoader.exe") -and (Test-Path "$desktop\Backhoe Mod Manager.lnk"))
+Check 'and the ones from when it was called Backhoe Mod Loader' (-not (Test-Path $loaderGroup) -and -not (Test-Path "$desktop\Backhoe Mod Loader.lnk"))
 Check 'and makes a second backup, keeping the first' (@(Get-ChildItem $backups).Count -eq 2 -and (Test-Path $copy[0].FullName))
 Check 'the set-aside loader is still the original' ((Get-Content "$game\version.dll.before-mod-loader") -like 'pretend*')
 
@@ -101,7 +105,7 @@ $app = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town\Backhoe.exe"
 $live = "$data\1234"
 function NoLeftovers { return -not (Test-Path "$data.restoring") -and -not (Test-Path "$data.replaced") }
 function Names { return @(Get-ChildItem $backups -Directory | Sort-Object Name | ForEach-Object Name) }
-Check 'the app is installed, with a desktop shortcut' ((Test-Path $app) -and (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Backhoe Mod Loader.lnk"))
+Check 'the app is installed, with a desktop shortcut' ((Test-Path $app) -and (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Backhoe Mod Manager.lnk"))
 
 $before = Names
 Check 'its backup works' ((Run $app '--backup') -eq 0)
@@ -450,6 +454,44 @@ Check 'a preset can be deleted' ((Run $app '--preset-delete Other') -eq 0 -and -
 Run $app "--preset-use `"Crew night`" `"$answer`"" | Out-Null
 Check 'the mod is on for the rest of the tests' ((Play) -eq 7)
 
+# ---- Playing, removing a mod, and what is new
+function BeforePlay { Run $app "--before-play `"$answer`"" | Out-Null; $a = Get-Content $answer -Raw; Write-Host "    $a"; return $a }
+function Playing { return @(Names | Where-Object { $_ -like '*_before-playing' }) }
+$others = @(Names).Count
+Set-Content "$live\owned.toml" 'dozer = 100'
+Check 'playing backs up new saves' ((BeforePlay) -like '*_before-playing|' -and (Playing).Count -eq 1)
+Check 'but not the same saves twice' ((BeforePlay) -eq 'no backup|' -and (Playing).Count -eq 1)
+foreach ($i in 1..11) { Set-Content "$live\owned.toml" "dozer = $('9' * $i)"; Run $app "--before-play `"$answer`"" | Out-Null }
+$newest = (Playing)[-1]
+Check 'it keeps the newest ten' ((Playing).Count -eq 10 -and (Get-Content "$backups\$newest\1234\owned.toml") -eq "dozer = $('9' * 11)")
+Check 'and every other backup' (@(Names).Count -eq $others + 10)
+Check 'one of them can be restored' ((Run $app "--restore $((Playing)[0])") -eq 0 -and (Get-Content "$live\owned.toml") -ne "dozer = $('9' * 11)")
+
+$details = "$game\mods\test-mod\mod.ini"
+$was = [IO.File]::ReadAllBytes($details)
+Set-Content $details "[mod]`r`nname = Test Mod`r`nversion = 1.2.3`r`ngame_build = ffffffffffff"
+Check 'it warns about a mod for another version of the game' ((BeforePlay) -like '*Dirt Town was updated*- Test Mod*')
+[IO.File]::WriteAllBytes($details, $was)
+$steam = [IO.Path]::GetFullPath("$game\..\..\appmanifest_5275590.acf")
+Set-Content $steam "`"AppState`"`r`n{`r`n`t`"appid`"`t`t`"5275590`"`r`n`t`"StateFlags`"`t`t`"6`"`r`n}"
+Check 'it warns when Steam has an update waiting' ((BeforePlay) -like '*Steam has an update*')
+Set-Content $steam "`"AppState`"`r`n{`r`n`t`"StateFlags`"`t`t`"4`"`r`n}"
+Check 'but not when the game is up to date' ((BeforePlay) -notlike '*Steam*')
+Remove-Item $steam
+
+Copy-Item "$game\mods\test-mod" "$game\mods\goner" -Recurse
+Rename-Item "$game\mods\goner\test-mod.dll" 'goner.dll'
+Check 'a mod can be removed' ((Run $app '--remove-mod goner') -eq 0 -and -not (Test-Path "$game\mods\goner"))
+Check 'only a folder that is in the list' ((Run $app '--remove-mod goner') -eq 1 -and (Run $app '--remove-mod ..') -eq 1 -and (Run $app '--remove-mod ..\mods') -eq 1 -and (Test-Path "$game\dirttown.exe"))
+Check 'and the others stay' ((Play) -eq 7)
+
+$json = Join-Path $env:TEMP 'notes.json'
+Set-Content $json '[{"tag_name":"v0.3.0","body":"- **Third:** see [this](https://example.com) `x`\r\n\r\n**Already have it?** Click."},{"tag_name":"v0.10.0","body":"tenth"},{"tag_name":"v0.2.0","body":"second"},{"tag_name":"v0.4.0","draft":true,"body":"secret"},{"tag_name":"v0.1.0","body":"first"},{"tag_name":"odd","body":"odd"},{"tag_name":"v0.11.0","body":"eleventh"}]'
+Run $app "--read-notes `"$json`" 0.1.0 0.10.0 `"$answer`"" | Out-Null
+$notes = Get-Content $answer -Raw
+Write-Host "    $notes"
+Check 'the notes cover every version in between, newest first' ($notes -ceq "Version 0.10.0`r`n`r`ntenth`r`n`r`nVersion 0.3.0`r`n`r`n- Third: see this x`r`n`r`nVersion 0.2.0`r`n`r`nsecond")
+
 # ---- The list for people, and mods for other loaders
 New-Item "$game\mods\roadroller" -ItemType Directory | Out-Null
 Copy-Item "$env:WINDIR\System32\version.dll" "$game\mods\roadroller\roadroller.dll"
@@ -575,7 +617,7 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5') {
+foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"

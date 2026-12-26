@@ -1,11 +1,12 @@
 // The Backhoe window. Saves tab: back up, restore, delete. Mods tab: what is installed.
 //
 // For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --list-mods <file.txt> | --mod-on <folder> | --mod-off <folder>
-//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew | settings | presets] [scale]
+//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew | settings | presets | news] [scale]
 //                         --settings <folder> <answer.txt> | --set <folder> <key> <value> <answer.txt> | --play | --mod-list <file.txt> | --read-mod-release <file.json> <folder> <version> <owner/repo> <answer.txt> | --update-mods <answer.txt> [folder to get]
 //                         --add-mod <file.zip> <answer.txt> | --crew-code <file.txt> | --compare-code <code.txt> <answer.txt> | --match-code <code.txt> | --health <answer.txt> [fix]
 //                         --update | --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
 //                         --presets <answer.txt> | --preset-save <name> | --preset-use <name> <answer.txt> | --preset-delete <name>
+//                         --before-play <answer.txt> | --remove-mod <folder> | --read-notes <file.json> <from> <to> <answer.txt>
 // Exit codes: 0 done, 1 refused or failed.
 using System;
 using System.Collections.Generic;
@@ -18,10 +19,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Backhoe Mod Loader")]
-[assembly: AssemblyProduct("Backhoe Mod Loader")]
+[assembly: AssemblyTitle("Backhoe Mod Manager")]
+[assembly: AssemblyProduct("Backhoe Mod Manager")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.14.0.0")]
+[assembly: AssemblyVersion("0.15.0.0")]
 
 static class Program
 {
@@ -147,6 +148,24 @@ static class Program
             List<CrewMod> crew = CrewCode.Read(File.ReadAllText(args[1]));
             if (crew == null) return 1;
             File.WriteAllLines(args[2], CrewCode.Compare(crew, mods.List(), mods.Settings).Select(l => (l.Good ? "ok|" : "different|") + l.What + "|" + l.Why));
+            return 0;
+        }
+        if (args[0] == "--before-play" && args.Length == 2)
+        {
+            Backup made = store.BackupBeforePlaying();
+            var mods = new ModStore();
+            File.WriteAllText(args[1], (made == null ? "no backup" : Path.GetFileName(made.Path)) + "|" + mods.PlayWarning(mods.GameBuild()));
+            return 0;
+        }
+        if (args[0] == "--remove-mod" && args.Length == 2)
+        {
+            var mods = new ModStore();
+            mods.Remove(new ModInfo { Folder = args[1] });
+            return 0;
+        }
+        if (args[0] == "--read-notes" && args.Length == 5)
+        {
+            File.WriteAllText(args[4], Updater.ReadNotes(File.ReadAllText(args[1]), new Version(args[2]), new Version(args[3])));
             return 0;
         }
         if (args[0] == "--match-code" && args.Length == 2)

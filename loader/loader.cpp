@@ -1,4 +1,4 @@
-// Backhoe, a mod loader for Dirt Town. Built as version.dll and placed next to dirttown.exe.
+// The loader part of Backhoe, a mod manager for Dirt Town. Built as version.dll and placed next to dirttown.exe.
 //
 // Windows loads it because the game imports version.dll. It passes those calls to the
 // real one in System32, then loads each mods\<name>\<name>.dll. No game file is changed.
@@ -20,9 +20,9 @@ static const char* const kReal[17] = {
 #undef X
 };
 
-// The installer looks for this text to tell this loader from another one.
+// The installer and the app look for this text, so it keeps its name. It tells this loader from another one.
 extern "C" __declspec(dllexport) const char ModLoaderVersion[];
-extern "C" const char ModLoaderVersion[] = "Backhoe Mod Loader 0.14.0";
+extern "C" const char ModLoaderVersion[] = "Backhoe Mod Loader 0.15.0";
 
 // ---- small helpers (the loader uses no C runtime) ---------------------------
 static WCHAR g_mods[MAX_PATH + 8];          // "<game>\mods\"
@@ -274,7 +274,7 @@ static DWORD WINAPI Start(LPVOID) {
     WCHAR path[MAX_PATH * 2];
     if (Join(path, MAX_PATH * 2, g_mods, L"mod-loader.log"))
         g_log = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    Line(ModLoaderVersion);
+    Text title; Line((title << "Backhoe Mod Manager " << ModLoaderVersion + sizeof("Backhoe Mod Loader ") - 1).s);
     if (!ReadImage()) { Line("The game's code section was not found. No mods loaded."); return 0; }
     Text t; Line((t << "Game build: " << (g_build[0] ? g_build : "not recognised")).s);
 

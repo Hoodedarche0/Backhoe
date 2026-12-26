@@ -1,8 +1,10 @@
 ; Installer for Backhoe. Build with Inno Setup 6.3 or newer:  ISCC installer\mod-loader.iss
-#define AppName "Backhoe Mod Loader"
+#define AppName "Backhoe Mod Manager"
+; Its name from 0.9.0 to 0.14.0.
+#define LoaderName "Backhoe Mod Loader"
 ; Its name until 0.8.0. The program folder and registry key keep it, so upgrades and uninstalling stay simple.
 #define OldName "Mod Loader for Dirt Town"
-#define AppVersion "0.14.0"
+#define AppVersion "0.15.0"
 
 [Setup]
 AppId={{6C1C6E0B-6D0F-4C7E-9B0E-5C0A7B5D2F41}
@@ -10,6 +12,9 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=StressfulGengar
 VersionInfoVersion={#AppVersion}
+; Do not change this one. Versions up to 0.14.0 refuse to update from an installer with another product name.
+VersionInfoProductName={#LoaderName}
+VersionInfoDescription={#AppName} Setup
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={localappdata}\Programs\{#OldName}\Backhoe.exe
 SetupIconFile=..\assets\logo.ico
@@ -65,6 +70,10 @@ Type: files; Name: "{localappdata}\Programs\{#OldName}\ModLoader.exe"
 Type: files; Name: "{userdesktop}\{#OldName}.lnk"
 Type: files; Name: "{userprograms}\{#OldName}\*.lnk"
 Type: dirifempty; Name: "{userprograms}\{#OldName}"
+; Left by 0.9.0 to 0.14.0.
+Type: files; Name: "{userdesktop}\{#LoaderName}.lnk"
+Type: files; Name: "{userprograms}\{#LoaderName}\*.lnk"
+Type: dirifempty; Name: "{userprograms}\{#LoaderName}"
 
 [Registry]
 Root: HKCU; Subkey: "Software\{#OldName}"; ValueType: string; ValueName: "GameFolder"; ValueData: "{app}"; Flags: uninsdeletekey
@@ -89,7 +98,7 @@ Type: dirifempty; Name: "{app}\mods"
 [Code]
 const
   Backup = 'version.dll.before-mod-loader';
-  Marker = 'Backhoe Mod Loader';
+  Marker = '{#LoaderName}';
   OldMarker = '{#OldName}';
 
 var

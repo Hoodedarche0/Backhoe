@@ -15,6 +15,7 @@ public class Backup
     public string Path;
     public DateTime When;
     public bool BeforeRestore;    // made automatically by a restore
+    public bool BeforePlaying;    // made automatically by the Play button
     public int Files;
     public long Bytes;
 }
@@ -28,7 +29,8 @@ public class SaveException : Exception
 public class SaveStore
 {
     const string Stamp = "yyyy-MM-dd_HH-mm-ss";
-    const string Auto = "_before-restore";
+    const string Auto = "_before-restore", Playing = "_before-playing";
+    const int KeepPlaying = 10;
     // Folders inside an account that hold no saves. The installer skips the same ones.
     static readonly string[] Skipped = { "dumps", "log", "movies", "photos", "remote-mods", "workshop-mods" };
 
@@ -63,27 +65,48 @@ public class SaveStore
             string name = Path.GetFileName(dir);
             bool auto = name.EndsWith(Auto, StringComparison.Ordinal);
             if (auto) name = name.Substring(0, name.Length - Auto.Length);
+            bool playing = !auto && name.EndsWith(Playing, StringComparison.Ordinal);
+            if (playing) name = name.Substring(0, name.Length - Playing.Length);
             DateTime when;
             // Anything else, such as an unfinished ".partial" copy, is not offered.
             if (!DateTime.TryParseExact(name, Stamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out when)) continue;
             if (IsLink(dir)) continue;
-            var b = new Backup { Path = dir, When = when, BeforeRestore = auto };
+            var b = new Backup { Path = dir, When = when, BeforeRestore = auto, BeforePlaying = playing };
             foreach (FileInfo f in AllFiles(dir, 0)) { b.Files++; b.Bytes += f.Length; }
             if (b.Files > 0) list.Add(b);
         }
         return list.OrderByDescending(b => b.When).ThenByDescending(b => b.BeforeRestore).ToList();
     }
 
-    public Backup MakeBackup() { return MakeBackup(false); }
+    public Backup MakeBackup() { return MakeBackup(""); }
 
-    Backup MakeBackup(bool beforeRestore)
+    // For the Play button. Null if there is nothing new to back up. Keeps the newest 10 of its own,
+    // and never removes any other backup.
+    public Backup BackupBeforePlaying()
+    {
+        if (!HasSaves) return null;
+        Backup last = List().FirstOrDefault();
+        if (last != null && Same(live, last.Path)) return null;
+        Backup made = MakeBackup(Playing);
+        foreach (Backup old in List().Where(b => b.BeforePlaying).Skip(KeepPlaying)) TryDelete(old.Path);
+        return made;
+    }
+
+    // A copy keeps the date of the file it was made from.
+    static bool Same(string a, string b)
+    {
+        Func<string, List<string>> all = dir => AllFiles(dir, 0).Select(f => f.FullName.Substring(dir.Length) + "|" + f.Length + "|" + f.LastWriteTimeUtc.Ticks).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+        return all(a).SequenceEqual(all(b), StringComparer.OrdinalIgnoreCase);
+    }
+
+    Backup MakeBackup(string suffix)
     {
         RefuseIfUnsafe();
         if (!HasSaves) throw new SaveException("There are no Dirt Town saves on this PC yet. Play the game once first.");
         Directory.CreateDirectory(backups);
         // Two backups in one second must not share a name.
         DateTime when = DateTime.Now;
-        string suffix = beforeRestore ? Auto : "", target;
+        string target;
         for (; ; when = when.AddSeconds(1))
         {
             target = Path.Combine(backups, when.ToString(Stamp, CultureInfo.InvariantCulture) + suffix);
@@ -110,7 +133,7 @@ public class SaveStore
         RefuseIfUnsafe();
         if (!Directory.Exists(backup.Path) || !AllFiles(backup.Path, 0).Any())
             throw new SaveException("That backup is missing or empty. Your saves were not changed.");
-        Backup safety = HasSaves ? MakeBackup(true) : null;
+        Backup safety = HasSaves ? MakeBackup(Auto) : null;
         try
         {
             DeleteTree(incoming);

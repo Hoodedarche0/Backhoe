@@ -30,9 +30,11 @@ public class Release
 
 public static class Updater
 {
-    const string Repo = "Hoodedarche0/Backhoe";
-    const string FileName = "BackhoeSetup.exe", Product = "Backhoe Mod Loader", Signer = "SignPath Foundation";
+    public const string Repo = "Hoodedarche0/Backhoe";
+    const string FileName = "BackhoeSetup.exe", Signer = "SignPath Foundation";
     const string Settings = @"HKEY_CURRENT_USER\Software\Mod Loader for Dirt Town";
+    // Versions 0.9.1 to 0.14.0 only accept an installer with the first name, so the installer keeps it.
+    static readonly string[] Products = { "Backhoe Mod Loader", "Backhoe Mod Manager" };
     public const string FolderPrefix = "BackhoeUpdate-";
     const int MaxInfo = 1 << 20, MaxSetup = 64 << 20;
 
@@ -51,6 +53,44 @@ public static class Updater
     // The newer version, or null if this one is the newest.
     public static Release Check() { return Read(LatestRelease(Repo), Current); }
     public static Release Read(string json, Version current) { return Read(json, current, Repo, FileName); }
+
+    // What changed after one version, up to and including another. Newest first, as plain text.
+    public static string Notes(string repo, Version from, Version to)
+    {
+        using (var memory = new MemoryStream())
+        {
+            Fetch("https://api.github.com/repos/" + repo + "/releases?per_page=15", memory, MaxInfo, 10000);
+            return ReadNotes(Encoding.UTF8.GetString(memory.ToArray()), from, to);
+        }
+    }
+
+    public static string ReadNotes(string json, Version from, Version to)
+    {
+        var all = new JavaScriptSerializer { MaxJsonLength = MaxInfo }.DeserializeObject(json) as IEnumerable;
+        if (all == null || all is string) throw new InvalidDataException("GitHub's answer could not be read.");
+        var found = new List<KeyValuePair<Version, string>>();
+        foreach (var r in all.OfType<Dictionary<string, object>>())
+        {
+            Version v;
+            string tag = Get(r, "tag_name") as string ?? "";
+            if (!tag.StartsWith("v") || !Version.TryParse(tag.Substring(1), out v) || v <= from || v > to) continue;
+            if (Equals(Get(r, "draft"), true) || Equals(Get(r, "prerelease"), true)) continue;
+            found.Add(new KeyValuePair<Version, string>(v, Plain(Get(r, "body") as string ?? "")));
+        }
+        return string.Join("\r\n\r\n", found.OrderByDescending(f => f.Key).Select(f => "Version " + f.Key + "\r\n\r\n" + (f.Value == "" ? "No notes." : f.Value)));
+    }
+
+    // Release notes without their formatting, and without the part about how to install.
+    static string Plain(string text)
+    {
+        if (text.Length > 6000) text = text.Substring(0, 6000);
+        text = text.Replace("\r", "");
+        int how = text.IndexOf("**Already have", StringComparison.Ordinal);
+        if (how >= 0) text = text.Substring(0, how);
+        text = Regex.Replace(text, @"\[([^\]\n]*)\]\([^)\n]*\)", "$1").Replace("**", "").Replace("`", "");
+        text = new string(text.Where(c => c == '\n' || (!char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format)).ToArray());
+        return text.Trim().Replace("\n", "\r\n");
+    }
 
     // What GitHub says about the newest release of a repository, such as "Hoodedarche0/Backhoe".
     public static string LatestRelease(string repo)
@@ -117,7 +157,7 @@ public static class Updater
             using (var cert = new X509Certificate2(X509Certificate.CreateFromSignedFile(file)))
                 if (cert.GetNameInfo(X509NameType.SimpleName, false) != Signer) return "The file was signed by someone else.";
         FileVersionInfo info = FileVersionInfo.GetVersionInfo(file);
-        if ((info.ProductName ?? "").Trim() != Product) return "The file is a different program.";
+        if (!Products.Contains((info.ProductName ?? "").Trim())) return "The file is a different program.";
         if (new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart) != version) return "The file is a different version.";
         return null;
     }

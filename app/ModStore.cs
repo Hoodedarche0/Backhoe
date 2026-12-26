@@ -41,7 +41,7 @@ public class ModStore
         if (!File.Exists(dll)) return null;
         if (new FileInfo(dll).Length > 4 << 20) return "";
         string text = Encoding.GetEncoding(28591).GetString(File.ReadAllBytes(dll));
-        foreach (string marker in new[] { "Backhoe Mod Loader ", "Mod Loader for Dirt Town " })    // now, and until 0.8.0
+        foreach (string marker in new[] { "Backhoe Mod Loader ", "Mod Loader for Dirt Town " })    // now, and until 0.8.0. The loader is one part of the mod manager
         {
             int at = text.IndexOf(marker, StringComparison.Ordinal);
             if (at < 0) continue;
@@ -174,6 +174,47 @@ public class ModStore
         catch (IOException) { return false; }
         catch (UnauthorizedAccessException) { return false; }
     }
+    // Something to know before playing, or null. Mods for another version of the game do nothing in this one.
+    public string PlayWarning(string build)
+    {
+        List<ModInfo> on = List().Where(m => m.Works).ToList();
+        if (on.Count == 0) return null;
+        const string wait = "\n\nThe game plays as normal, but without what they do. If a save needs them, such as a world with more than four players, wait until they are updated.";
+        if (build == "") return "Backhoe does not recognise this version of the game, so your mods will stay off." + wait;
+        List<ModInfo> old = on.Where(m => m.GameBuilds.Count > 0 && !m.GameBuilds.Contains(build)).ToList();
+        if (old.Count > 0) return "Dirt Town was updated. These mods are not ready for it, and will do nothing:\n\n" + string.Join("\n", old.Select(m => "- " + m.Name)) + wait;
+        if (UpdateWaiting()) return "Steam has an update for Dirt Town. After it, your mods may do nothing until they are updated too." + wait;
+        return null;
+    }
+
+    // Steam keeps a small text file about each game, two folders up. Flag 2 means it wants to update the game.
+    bool UpdateWaiting()
+    {
+        try
+        {
+            string file = Path.Combine(Path.GetFullPath(Path.Combine(game, "..", "..")), "appmanifest_5275590.acf");
+            foreach (string line in ReadIni(file))
+            {
+                string[] p = line.Split('"');
+                int flags;
+                if (p.Length >= 4 && p[1] == "StateFlags" && int.TryParse(p[3], out flags)) return (flags & 2) != 0;
+            }
+        }
+        catch (ArgumentException) { }
+        return false;
+    }
+
+    // The whole folder goes to the Recycle Bin.
+    public void Remove(ModInfo mod)
+    {
+        ModInfo now = List().FirstOrDefault(m => m.Folder == mod.Folder);
+        if (now == null) throw new IOException("This mod is already gone.");
+        if (SaveStore.GameIsRunning()) throw new IOException("Dirt Town is running. Close the game first.");
+        string dir = Path.Combine(ModsFolder, now.Folder);
+        if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) throw new IOException("Its folder is a link to another place, so it was left alone.");
+        Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(dir, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+    }
+
     public void TryAgain() { if (LeftOff()) File.Delete(StartNote); }
 
     // What the loader wrote the last time the game ran. Null if something was changed since, so it no longer counts.

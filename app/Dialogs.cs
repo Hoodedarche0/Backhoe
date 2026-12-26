@@ -1,4 +1,4 @@
-// The smaller windows: Health check, Share my mods, Presets, and a mod's settings.
+// The smaller windows: Health check, Share my mods, Presets, a mod's settings, and what is new.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -296,6 +296,27 @@ class PresetWindow : NotesWindow
         try { presets.Delete(p.Name); summary.Show("Deleted.", false); }
         catch (Exception e) { MessageBox.Show(this, "The preset could not be deleted.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         Refill(null);
+    }
+}
+
+// What an update changes, before it is installed. The answer is OK or Cancel.
+class NewsWindow : DirtWindow
+{
+    public NewsWindow(string question, string more, string news, string verb) : base("What is new", 620, 560)
+    {
+        var top = new Lamp { Bounds = Ui.R(20, 16, 576, 40) };
+        top.Show(question, false);
+        Say(more, Ui.R(20, 60, 580, 44));
+        var paper = new Panel { Bounds = Ui.R(20, 110, 580, 366), BackColor = Ui.Paper, Padding = new Padding(Ui.S(16), Ui.S(12), Ui.S(4), Ui.S(12)) };
+        var text = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None, Dock = DockStyle.Fill, BackColor = Ui.Paper, ForeColor = Ui.Ink, Font = Ui.Body, Text = news, AccessibleName = "What is new" };
+        paper.Controls.Add(text);
+        var yes = new JobButton("&" + verb, Look.Yellow) { Bounds = Ui.R(20, 490, 380, 54) };
+        var no = new JobButton("&Not now", Look.Dark) { Bounds = Ui.R(412, 490, 188, 54) };
+        yes.Click += delegate { DialogResult = DialogResult.OK; };
+        no.Click += delegate { DialogResult = DialogResult.Cancel; };
+        Controls.AddRange(new Control[] { yes, no, top, paper });
+        AcceptButton = yes;
+        Shown += delegate { yes.Focus(); text.Select(0, 0); };
     }
 }
 

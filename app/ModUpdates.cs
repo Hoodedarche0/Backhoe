@@ -73,6 +73,9 @@ public static class ModUpdates
         return found;
     }
 
+    // The part of a page that GitHub's own service wants, such as "Hoodedarche0/big-crew".
+    public static string RepoOf(ModUpdate u) { return string.Join("/", u.Release.Url.Split('/').Skip(3).Take(2)); }
+
     // One of the known mods, for someone who does not have it.
     public static ModUpdate Find(string folder)
     {

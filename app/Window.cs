@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 class MainWindow : Form
 {
-    public const string Title = "Backhoe Mod Loader";
+    public const string Title = "Backhoe Mod Manager";
     const int W = 680, H = 690;    // everything below is laid out for this size, then scaled
 
     readonly SaveStore store;
@@ -24,7 +24,7 @@ class MainWindow : Form
     readonly Lamp status = new Lamp(), modStatus = new Lamp();
     readonly Notes backups, installed;
     readonly ListBox list, modList;
-    readonly JobButton backUp, restore, delete, openMods, addMod, preset, crew, health, showMe, play, updateMods, update, updateSwitch;
+    readonly JobButton backUp, restore, delete, openMods, addMod, preset, crew, health, remove, showMe, play, updateMods, update, updateSwitch;
     readonly Label versionLine;
     Release newer;
     readonly Timer watch = new Timer(), roll = new Timer();
@@ -79,13 +79,7 @@ class MainWindow : Form
 
         // ---- play, beside the belt so both tabs have it
         play = new JobButton("&Play", Look.Yellow) { Bounds = Ui.R(520, 130, 136, 49) };
-        play.Click += delegate
-        {
-            string problem = Launcher.Play();
-            if (problem != null) { Say(problem, MessageBoxIcon.Warning); return; }
-            starting = DateTime.UtcNow;
-            UpdateState();
-        };
+        play.Click += async delegate { await Play(); };
 
         // ---- saves
         backUp = new JobButton("&Back up my saves now", Look.Yellow) { Bounds = Ui.R(24, 48, 632, 54) };
@@ -116,8 +110,11 @@ class MainWindow : Form
         showMe = new JobButton("Show me", Look.Yellow) { Bounds = Ui.R(526, 0, 130, 42), Visible = false };
         modStatus.Bounds = Ui.R(24, 0, 632, 40);
         addMod.Click += async delegate { await PickMods(); };
-        updateMods = new JobButton("", Look.Yellow) { Bounds = Ui.R(238, 404, 224, 40), Visible = false };
+        updateMods = new JobButton("", Look.Yellow) { Bounds = Ui.R(432, 5, 190, 34), Visible = false };
         updateMods.Click += async delegate { await UpdateMods(newerMods.ToList(), "Update"); };
+        remove = new JobButton("&Remove the selected mod", Look.Quiet) { Bounds = Ui.R(240, 408, 200, 32), TextAlign = ContentAlignment.MiddleCenter };
+        remove.Click += async delegate { await RemoveSelected(); };
+        modList.SelectedIndexChanged += delegate { UpdateState(); };
         crew.Click += async delegate
         {
             List<string> wanted;
@@ -149,11 +146,13 @@ class MainWindow : Form
         modList.KeyDown += delegate(object o, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.S && modList.SelectedIndex >= 0) { e.Handled = e.SuppressKeyPress = true; ChangeSettings(modList.SelectedIndex); return; }
+            if (e.KeyCode == Keys.Delete && remove.Enabled) { e.Handled = true; BeginInvoke((Action)(async () => await RemoveSelected())); return; }
             if (e.KeyCode != Keys.Space && e.KeyCode != Keys.Enter) return;
             e.Handled = e.SuppressKeyPress = true;
             Flip(modList.SelectedIndex);
         };
-        modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, preset, crew, openMods, updateMods, health });
+        modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, preset, crew, openMods, remove, health });
+        installed.Controls.Add(updateMods);
 
         savesPage.Bounds = modsPage.Bounds = Ui.R(0, 188, W, 446);
         // ---- updates
@@ -242,15 +241,46 @@ class MainWindow : Form
     {
         if (busy || list.Count == 0) return;
         if (gameRunning || starting != DateTime.MinValue) { Say("Dirt Town is running. Close the game first.", MessageBoxIcon.Information); return; }
-        string ask = verb + " " + string.Join(", ", list.Select(u => u.Name + " " + u.Release.Version)) + " from GitHub?\n\nYour settings are kept.\n\n" +
-                     string.Join("\n", list.Select(u => u.Release.Url.Substring(8, u.Release.Url.IndexOf("/releases/", StringComparison.OrdinalIgnoreCase) - 8)));
-        if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        string names = string.Join(", ", list.Select(u => u.Name + " " + u.Release.Version));
+        if (verb == "Update")
+        {
+            var news = new List<string>();
+            foreach (ModUpdate u in list)
+            {
+                ModUpdate one = u;
+                ModInfo now = modItems.FirstOrDefault(m => m.Folder == one.Folder);
+                Version from;
+                if (now == null || !Version.TryParse(now.Version, out from)) from = new Version(0, 0, 0);
+                string text = await News(ModUpdates.RepoOf(one), from, one.Release.Version);
+                news.Add(list.Count == 1 ? text : one.Name + "\r\n\r\n" + text);
+            }
+            if (!Ask(list.Count == 1 ? names + " is ready." : list.Count + " mods have a newer version.", "From " + string.Join(", ", list.Select(u => "github.com/" + ModUpdates.RepoOf(u))) + ". Your settings are kept.",
+                     string.Join("\r\n\r\n--------\r\n\r\n", news), verb)) return;
+        }
+        else
+        {
+            string ask = verb + " " + names + " from GitHub?\n\n" + string.Join("\n", list.Select(u => "github.com/" + ModUpdates.RepoOf(u)));
+            if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        }
         foreach (ModUpdate u in list)
         {
             ModUpdate one = u;
             if (await Work("Downloading " + one.Name + "...", delegate { ModUpdates.Install(one, mods, gameBuild); })) newerMods.RemoveAll(n => n.Folder == one.Folder);
         }
         ReloadMods();
+    }
+
+    // Never stops an update: without an answer from GitHub it says so.
+    async Task<string> News(string repo, Version from, Version to)
+    {
+        string text = null;
+        await Work("Reading what is new...", delegate { try { text = Updater.Notes(repo, from, to); } catch (Exception) { } });
+        return string.IsNullOrEmpty(text) ? "The notes could not be read right now. They are at github.com/" + repo + "/releases" : text;
+    }
+
+    bool Ask(string question, string more, string news, string verb)
+    {
+        using (var w = new NewsWindow(question, more, news, verb)) return w.ShowDialog(this) == DialogResult.OK;
     }
 
     async Task SwitchUpdates()
@@ -265,9 +295,8 @@ class MainWindow : Form
     {
         if (newer == null) return;
         if (SaveStore.GameIsRunning()) { Say("Dirt Town is running. Close the game, then update.", MessageBoxIcon.Information); return; }
-        string ask = "Update Backhoe from " + Updater.Current + " to " + newer.Version + "?\n\n" +
-                     "This window closes, your saves are backed up, and Backhoe opens again when it is done. Your mods stay as they are.";
-        if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        string news = await News(Updater.Repo, Updater.Current, newer.Version);
+        if (!Ask("Backhoe " + newer.Version + " is ready. You have " + Updater.Current + ".", "This window closes, your saves are backed up, and Backhoe opens again. Your mods stay as they are.", news, "Update")) return;
         if (await Work("Downloading the update...", delegate { Updater.Install(newer); })) Close();
     }
 
@@ -286,8 +315,29 @@ class MainWindow : Form
         e.Graphics.DrawImageUnscaled(backdrop, 0, 0);
         const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
         Ui.Text(e.Graphics, "Backhoe", Ui.TitleFont, Ui.R(24, 14, 380, 50), Color.FromArgb(52, 34, 20), flags);
-        Ui.Text(e.Graphics, "Mod loader for Dirt Town", Ui.SubTitle, Ui.R(27, 60, 300, 24), Color.FromArgb(52, 34, 20), flags);
+        Ui.Text(e.Graphics, "Mod manager for Dirt Town", Ui.SubTitle, Ui.R(27, 60, 300, 24), Color.FromArgb(52, 34, 20), flags);
         if (busy) Ui.Wheel(e.Graphics, Ui.S(wheelAt), Ui.S(154), Ui.S(20), wheelAt * 57.3f / 20, true);
+    }
+
+    // ---- playing --------------------------------------------------------------
+    async Task Play()
+    {
+        if (busy || !mods.GameFound) return;
+        string failed = null, warning = null;
+        bool ok = await Work("Backing up your saves...", delegate
+        {
+            try { store.BackupBeforePlaying(); } catch (SaveException e) { failed = e.Message; }
+            gameBuild = mods.GameBuild();
+            warning = mods.PlayWarning(gameBuild);
+        });
+        Reload(null);
+        if (!ok) return;
+        if (failed != null && MessageBox.Show(this, failed + "\n\nPlay anyway, without a new backup?", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (warning != null && MessageBox.Show(this, warning + "\n\nPlay anyway?", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        string problem = Launcher.Play();
+        if (problem != null) { Say(problem, MessageBoxIcon.Warning); return; }
+        starting = DateTime.UtcNow;
+        UpdateState();
     }
 
     // ---- the buttons --------------------------------------------------------
@@ -383,6 +433,7 @@ class MainWindow : Form
         status.Show(busy ? note : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : soon ? "Steam is starting Dirt Town..." : note ?? "Ready. Dirt Town is closed.", gameRunning && !busy);
         bool wait = (gameRunning || soon) && !loaderWarn;
         addMod.Enabled = updateMods.Enabled = ready && mods.GameFound;
+        remove.Enabled = ready && modList.SelectedIndex >= 0;
         showMe.Visible = loaderWarn && !busy;
         modStatus.Width = Ui.S(showMe.Visible ? 494 : 632);
         modStatus.Show(busy ? note : wait ? soon ? "Steam is starting Dirt Town..." : "Dirt Town is running. Changes here count the next time it starts." : loaderNote, wait || loaderWarn);
@@ -455,6 +506,17 @@ class MainWindow : Form
         ReloadMods();
     }
 
+    async Task RemoveSelected()
+    {
+        int i = modList.SelectedIndex;
+        if (i < 0 || i >= modItems.Count || !remove.Enabled) return;
+        ModInfo m = modItems[i];
+        string ask = "Remove " + Named(m) + "?\n\nThe mod and its settings go to the Recycle Bin. To stop using it for a while, turn it off instead.";
+        if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        await Work("Removing the mod...", delegate { mods.Remove(m); });
+        ReloadMods();
+    }
+
     // ---- adding mods and finding problems ------------------------------------
     async Task PickMods()
     {
@@ -516,6 +578,8 @@ class MainWindow : Form
             return new SettingsWindow(new ModInfo { Name = "Sample mod", Version = "" }, "", sample, false);
         }
         if (how == "health") return new HealthWindow(() => CheckHealth(mods.List()));
+        if (how == "news") return new NewsWindow("Backhoe 1.0.0 is ready. You have " + Updater.Current + ".", "This window closes, your saves are backed up, and Backhoe opens again. Your mods stay as they are.",
+            "Version 1.0.0\r\n\r\n- A sample: this is where the changes are listed, in the words of whoever made them\r\n- A second change, to show what a list looks like\r\n\r\nVersion 0.99.0\r\n\r\n- Every version since the one you have is here, newest first", "Update");
         if (how == "presets") return new PresetWindow(new PresetStore(mods), false);
         if (how != "crew") return null;
         var w = new CrewWindow(mods, gameBuild);
@@ -603,7 +667,7 @@ class MainWindow : Form
     static string Details(Backup b)
     {
         string size = b.Bytes >= 1 << 20 ? (b.Bytes / 1048576.0).ToString("0.#") + " MB" : Math.Max(1, b.Bytes / 1024) + " KB";
-        return (b.BeforeRestore ? "Before a restore, made automatically. " : "") + b.Files + (b.Files == 1 ? " file, " : " files, ") + size;
+        return (b.BeforeRestore ? "Before a restore, made automatically. " : b.BeforePlaying ? "Before playing, made automatically. " : "") + b.Files + (b.Files == 1 ? " file, " : " files, ") + size;
     }
 
     void OpenFolder(string folder)
