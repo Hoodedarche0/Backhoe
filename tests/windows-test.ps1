@@ -25,6 +25,15 @@ Check 'setup refuses a folder without the game' ((Run $setup $quiet) -ne 0)
 Check 'and adds nothing to it' (-not (Test-Path "$game\version.dll"))
 
 Copy-Item (Join-Path $root 'build\test\dirttown.exe') $game
+# Signing needs the same product name and version in every file.
+$info = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root 'dist\version.dll'))
+$appInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root 'dist\ModLoader.exe'))
+$setupInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($setup)
+foreach ($i in $info, $appInfo, $setupInfo) { Write-Host "ok: details: $($i.ProductName.Trim()) | $($i.ProductVersion.Trim()) | $($i.CompanyName.Trim())" }
+Check 'all three files name the same product' (@($info, $appInfo, $setupInfo | ForEach-Object { $_.ProductName.Trim() } | Select-Object -Unique).Count -eq 1)
+Check 'all three files have the same version' (@($info, $appInfo, $setupInfo | ForEach-Object { ($_.ProductVersion.Trim() -replace '^(\d+\.\d+\.\d+).*', '$1') } | Select-Object -Unique).Count -eq 1)
+Check 'all three files name the same maker' (@($info, $appInfo, $setupInfo | ForEach-Object { $_.CompanyName.Trim() } | Select-Object -Unique).Count -eq 1)
+
 Check 'the stand-in game sees a limit of 4 on its own' ((Play) -eq 4)
 
 # Pretend saves. Stops rather than touch real ones if this is run on a PC that has the game.

@@ -16,7 +16,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Mod Loader for Dirt Town")]
 [assembly: AssemblyProduct("Mod Loader for Dirt Town")]
-[assembly: AssemblyCompany("Corwin Pebblewick")]
+[assembly: AssemblyCompany("StressfulGengar")]
 [assembly: AssemblyVersion("0.8.0.0")]
 
 static class Program

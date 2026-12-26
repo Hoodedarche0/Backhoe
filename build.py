@@ -5,7 +5,7 @@ Needs Python 3.8+ and LLVM (clang and lld-link). On Windows:  winget install LLV
     python build.py          the loader and your mods
     python build.py --test   also a small stand-in game and test mod, into build/test
 """
-import pathlib, shutil, subprocess, sys
+import pathlib, re, shutil, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 OUT, DIST = ROOT / "build", ROOT / "dist"
@@ -46,6 +46,17 @@ def link(target, objects, *extra):
         f"/out:{target}", f"/implib:{OUT / (target.stem + '-out.lib')}", *extra, *objects)
 
 
+def version_info():
+    """The name and version Windows shows under Properties > Details. The version comes from loader.cpp."""
+    text = (ROOT / "loader/loader.cpp").read_text()
+    version = re.search(r'ModLoaderVersion\[\] = "[^"0-9]*([0-9]+\.[0-9]+\.[0-9]+)"', text).group(1)
+    rc, res = OUT / "version.rc", OUT / "version.res"
+    rc.write_text((ROOT / "loader/version.rc.in").read_text()
+                  .replace("@NUMBERS@", version.replace(".", ",") + ",0").replace("@VERSION@", version))
+    run(tool("llvm-rc"), "/FO", res, rc)
+    return res
+
+
 def build_mod(folder, dest, runtime):
     name = folder.name
     objects = [compile_(s, f"{name}-{s.stem}") for s in sorted(folder.glob("*.cpp"))]
@@ -63,7 +74,8 @@ def main():
     runtime = [compile_(ROOT / "sdk/runtime.cpp", "runtime"), compile_(ROOT / "sdk/runtime.S", "chkstk")]
     kernel32 = import_lib(ROOT / "loader/kernel32.def", "kernel32")
     link(DIST / "version.dll",
-         [compile_(ROOT / "loader/loader.cpp", "loader"), compile_(ROOT / "loader/proxy.S", "proxy"), *runtime, kernel32],
+         [compile_(ROOT / "loader/loader.cpp", "loader"), compile_(ROOT / "loader/proxy.S", "proxy"),
+          version_info(), *runtime, kernel32],
          "/dll", f"/def:{ROOT / 'loader/version.def'}", "/entry:DllMain")
     for folder in sorted((ROOT / "mods").iterdir()):
         if folder.is_dir() and not folder.name.startswith("_"):

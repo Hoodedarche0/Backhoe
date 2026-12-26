@@ -17,18 +17,18 @@
 - [ ] Six to eight players
 - [x] Restored a real save with the app, December 25 2026
 - [ ] See how Steam Cloud reacts to a restored save
-- [ ] Move the repositories to an account that is not tied to the owner, if wanted
-- [ ] **Code signing. No new version goes out until this is done** (decided December 25 2026)
+- [x] The repositories stay on the current account. The public name is StressfulGengar
+- [ ] **Code signing, with SignPath Foundation. No new version goes out until this is done** (decided December 25 2026)
   - Sign `ModLoaderSetup.exe`, the uninstaller, `ModLoader.exe` and `version.dll`, all in the GitHub build
   - SignPath Foundation, free: the only route found that does not show the owner's name. Windows shows "SignPath Foundation". They decide case by case, so ask first whether a mod loader is acceptable, given their rule against tools that get around security
   - Azure Artifact Signing, about 10 USD a month: open to individuals in Canada, but shows the verified legal name. No custom name
   - Certum Open Source, about 49 EUR a year: also shows the legal name, and is hard to use from a GitHub build
   - None of them, EV certificates included, removes the SmartScreen warning on day one. It fades as downloads build up
   - Needed for SignPath:
-    - [ ] A public repository, after choosing which GitHub account it lives on
+    - [ ] A public repository, on the current GitHub account (Hoodedarche0). Private until the owner says so
     - [ ] A first release in the form to be signed. It has to be unsigned, so it can be the current 0.8.0
-    - [ ] A code signing policy and privacy statement in the README
-    - [ ] Product name and version inside `version.dll`. The app has them already
+    - [x] A code signing policy and privacy statement in the README
+    - [x] Product name and version inside `version.dll`. The app has them already
     - [ ] Two-factor sign-in on GitHub and SignPath
 - [ ] **Keep Microsoft Defender happy.** There is no Defender certificate to buy. What helps:
   - Code signing, above

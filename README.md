@@ -101,6 +101,18 @@ powershell -ExecutionPolicy Bypass -File app\build.ps1
 
 The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.8.0` publishes a release.
 
+## Code signing policy
+
+Releases are not signed yet. We plan to apply to SignPath Foundation, which signs open source projects for free.
+
+- **Who does what:** [StressfulGengar](https://github.com/Hoodedarche0) maintains the project, reviews every change and approves every release.
+- **What gets signed:** only files that GitHub Actions builds from the source in this repository.
+- **Changes to your PC:** setup adds `version.dll` and a `mods` folder to the game's folder, the Mod Loader app, its shortcuts and an entry in Windows' list of apps. Uninstalling removes them, except your mods and save backups.
+
+## Privacy
+
+Mod Loader does not send any information anywhere. It has no accounts, statistics or network code. Its log and your save backups stay on your PC. Mods are separate programs and can behave differently.
+
 ## Licence
 
 [MIT](LICENSE). Unofficial, and not connected to Skyturns. No game files are included, and none should ever be committed here.
