@@ -89,8 +89,8 @@ Each mod gets its own repository, like Big Crew.
 
 - [x] **Big Crew 0.1.2:** public since December 25 2026
 
-- [ ] **Drill Depth 0.1.0:** shows "drilling 0.84 m" while drilling, as the game did before December 10. Built, and right against the game file
-  - [ ] See it in the running game: does it show, and where
+- [x] **Drill Depth 0.1.1:** shows "drilling 0.84 m" while drilling, as the game did before December 10. Built, and right against the game file
+  - [x] Seen in the running game, December 25 2026. It shows just above the tool belt
   - [x] Put it in its own private repository
   - [ ] Alternate, for later: bring back the look of the old black DRILL panel at the bottom left. The loader has to learn to draw on screen first, which other mods could use too
 - [ ] **More Dynamite 0.1.1:** 12 loaded charges at once instead of 3, or any number from 3 to 99. Built, and right against the game file
