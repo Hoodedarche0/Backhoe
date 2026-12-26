@@ -1,9 +1,9 @@
 # Run after a release: builds the app as an old version and lets it update itself from GitHub.
 # Only for a throwaway build machine. It installs Backhoe for the current user.
-param([Parameter(Mandatory)][string]$Expect)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'This is only for the build machine.' }
 $root = Split-Path $PSScriptRoot
+$Expect = [regex]::Match((Get-Content "$root\loader\loader.cpp" -Raw), 'Backhoe Mod Loader (\d+\.\d+\.\d+)').Groups[1].Value
 python "$root\build.py" --test
 if ($LASTEXITCODE) { throw 'The build failed.' }
 
@@ -26,8 +26,10 @@ $app = "$root\dist\Backhoe.exe"
 $answer = Join-Path $env:TEMP 'answer.txt'
 Start-Process $app "--check-for-update `"$answer`"" -Wait
 Write-Host "GitHub offers: $(Get-Content $answer -Raw)"
-$p = Start-Process $app '--update' -Wait -PassThru
-if ($p.ExitCode) { throw 'The old version could not update itself.' }
+# Not -Wait: that would also wait for the updated app, which stays open.
+$p = Start-Process $app '--update' -PassThru
+$null = $p.Handle
+if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw 'The old version could not update itself.' }
 
 $new = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town\Backhoe.exe"
 for ($i = 0; $i -lt 120 -and -not (Get-Process Backhoe -ErrorAction SilentlyContinue | Where-Object Path -eq $new); $i++) { Start-Sleep 1 }
