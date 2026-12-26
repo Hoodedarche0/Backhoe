@@ -1,5 +1,7 @@
-; Installer for Mod Loader. Build with Inno Setup 6.3 or newer:  ISCC installer\mod-loader.iss
-#define AppName "Mod Loader for Dirt Town"
+; Installer for Backhoe. Build with Inno Setup 6.3 or newer:  ISCC installer\mod-loader.iss
+#define AppName "Backhoe Mod Loader"
+; Its name until 0.8.0. The program folder and registry key keep it, so upgrades and uninstalling stay simple.
+#define OldName "Mod Loader for Dirt Town"
 #define AppVersion "0.9.0"
 
 [Setup]
@@ -9,7 +11,7 @@ AppVersion={#AppVersion}
 AppPublisher=StressfulGengar
 VersionInfoVersion={#AppVersion}
 UninstallDisplayName={#AppName}
-UninstallDisplayIcon={localappdata}\Programs\{#AppName}\ModLoader.exe
+UninstallDisplayIcon={localappdata}\Programs\{#OldName}\Backhoe.exe
 SetupIconFile=..\assets\logo.ico
 WizardSmallImageFile=..\assets\setup.bmp
 ; Windows 10 and 11, 64-bit. Installs for the current user, so there is no admin prompt.
@@ -26,11 +28,12 @@ UsePreviousAppDir=yes
 DisableDirPage=no
 DisableProgramGroupPage=yes
 DefaultGroupName={#AppName}
+UsePreviousGroup=no
 ; The uninstaller lives outside the game folder, so Steam's own clean-up cannot remove it.
-UninstallFilesDir={localappdata}\Programs\{#AppName}
+UninstallFilesDir={localappdata}\Programs\{#OldName}
 LicenseFile=..\LICENSE
 OutputDir=..\dist
-OutputBaseFilename=ModLoaderSetup
+OutputBaseFilename=BackhoeSetup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -43,10 +46,10 @@ SelectDirBrowseLabel=This must be the folder that contains dirttown.exe. If it i
 
 [Files]
 Source: "..\dist\version.dll"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: KeepOtherLoader
-Source: "..\dist\ModLoader.exe"; DestDir: "{localappdata}\Programs\{#AppName}"; Flags: ignoreversion
+Source: "..\dist\Backhoe.exe"; DestDir: "{localappdata}\Programs\{#OldName}"; Flags: ignoreversion
 
 [Tasks]
-Name: desktopicon; Description: "Put a Mod Loader shortcut on the desktop"
+Name: desktopicon; Description: "Put a Backhoe shortcut on the desktop"
 
 [Dirs]
 Name: "{app}\mods"; Flags: uninsneveruninstall
@@ -54,16 +57,21 @@ Name: "{userappdata}\Dirt Town Save Backups"; Flags: uninsneveruninstall
 
 ; Left by 0.4.0 and 0.5.0, when the app was called Save Manager.
 [InstallDelete]
-Type: files; Name: "{localappdata}\Programs\{#AppName}\DirtTownSaveManager.exe"
+Type: files; Name: "{localappdata}\Programs\{#OldName}\DirtTownSaveManager.exe"
 Type: files; Name: "{group}\Dirt Town Save Manager.lnk"
 Type: files; Name: "{userdesktop}\Dirt Town Save Manager.lnk"
+; Left by 0.6.0 to 0.8.0, under the old name.
+Type: files; Name: "{localappdata}\Programs\{#OldName}\ModLoader.exe"
+Type: files; Name: "{userdesktop}\{#OldName}.lnk"
+Type: files; Name: "{userprograms}\{#OldName}\*.lnk"
+Type: dirifempty; Name: "{userprograms}\{#OldName}"
 
 [Registry]
-Root: HKCU; Subkey: "Software\{#AppName}"; ValueType: string; ValueName: "GameFolder"; ValueData: "{app}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\{#OldName}"; ValueType: string; ValueName: "GameFolder"; ValueData: "{app}"; Flags: uninsdeletekey
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{localappdata}\Programs\{#AppName}\ModLoader.exe"
-Name: "{userdesktop}\{#AppName}"; Filename: "{localappdata}\Programs\{#AppName}\ModLoader.exe"; Tasks: desktopicon
+Name: "{group}\{#AppName}"; Filename: "{localappdata}\Programs\{#OldName}\Backhoe.exe"
+Name: "{userdesktop}\{#AppName}"; Filename: "{localappdata}\Programs\{#OldName}\Backhoe.exe"; Tasks: desktopicon
 Name: "{group}\Dirt Town mods folder"; Filename: "{app}\mods"
 Name: "{group}\Dirt Town save backups"; Filename: "{userappdata}\Dirt Town Save Backups"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
@@ -71,7 +79,7 @@ Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 [Run]
 Filename: "{app}\mods"; Description: "Open the mods folder"; Flags: postinstall shellexec skipifsilent unchecked nowait
 ; After an update that was started from the app, open it again.
-Filename: "{localappdata}\Programs\{#AppName}\ModLoader.exe"; Flags: nowait; Check: IsUpdate
+Filename: "{localappdata}\Programs\{#OldName}\Backhoe.exe"; Flags: nowait; Check: IsUpdate
 
 [UninstallDelete]
 Type: files; Name: "{app}\mods\mod-loader.log"
@@ -80,7 +88,8 @@ Type: dirifempty; Name: "{app}\mods"
 [Code]
 const
   Backup = 'version.dll.before-mod-loader';
-  Marker = 'Mod Loader for Dirt Town';
+  Marker = 'Backhoe Mod Loader';
+  OldMarker = '{#OldName}';
 
 var
   BackupDir: String;       // where this run put the saves, empty if there were none
@@ -144,10 +153,10 @@ begin
   end;
 end;
 
-// The second name is the one it had in 0.4.0 and 0.5.0.
+// With the names it had in 0.6.0 to 0.8.0, and in 0.4.0 and 0.5.0.
 function AppIsOpen: Boolean;
 begin
-  Result := IsRunning('ModLoader.exe') or IsRunning('DirtTownSaveManager.exe');
+  Result := IsRunning('Backhoe.exe') or IsRunning('ModLoader.exe') or IsRunning('DirtTownSaveManager.exe');
 end;
 
 // Started by the app itself, which closes as this begins.
@@ -170,7 +179,7 @@ function IsOurs(Path: String): Boolean;
 var
   Text: AnsiString;
 begin
-  Result := LoadStringFromFile(Path, Text) and (Pos(Marker, String(Text)) > 0);
+  Result := LoadStringFromFile(Path, Text) and ((Pos(Marker, String(Text)) > 0) or (Pos(OldMarker, String(Text)) > 0));
 end;
 
 // Another mod loader's version.dll is set aside, and put back on uninstall.
@@ -276,7 +285,7 @@ begin
   else if IsRunning('dirttown.exe') then
     Result := 'Dirt Town is running. Close it, then try again.'
   else if AppIsOpen then
-    Result := 'Mod Loader is open. Close its window, then try again.'
+    Result := 'Backhoe is open. Close its window, then try again.'
   else if not BackUpSaves then
     if SuppressibleMsgBox('Your saves could not be backed up. Is there enough disk space?' + #13#10#13#10 +
       'Install anyway, without a backup?', mbError, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then
@@ -287,7 +296,7 @@ function InitializeUninstall: Boolean;
 begin
   Result := not IsRunning('dirttown.exe') and not AppIsOpen;
   if not Result then
-    SuppressibleMsgBox('Close Dirt Town and Mod Loader, then uninstall again.', mbError, MB_OK, IDOK);
+    SuppressibleMsgBox('Close Dirt Town and Backhoe, then uninstall again.', mbError, MB_OK, IDOK);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

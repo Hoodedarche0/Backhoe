@@ -31,7 +31,8 @@
     - [x] Product name and version inside `version.dll`. The app has them already
     - [ ] Two-factor sign-in on GitHub and SignPath
     - [ ] Signs that the project is known and trusted: their form requires links to downloads, discussions or articles
-    - [ ] A name that a web search finds. "Mod Loader for Dirt Town" is close to those of other loaders
+    - [ ] A name that a web search finds. Backhoe Mod Loader is distinct, but nothing public mentions it yet
+    - [ ] Rename the repository to `backhoe`, and change the address in `app/Updater.cs` and its tests. Do it before 0.9.0 goes out
     - [ ] The owner fills in https://signpath.org/apply. It asks for a first and last name, an email, and agreement to their code of conduct
 - [ ] **Keep Microsoft Defender happy.** There is no Defender certificate to buy. What helps:
   - Code signing, above
@@ -44,6 +45,7 @@
   - It accepts signed releases only, so it does nothing useful until signing works and the repository is public
   - It ignores releases marked as pre-release. Drop `--prerelease` from the build once releases are signed
 - [x] Debug dumps and logs are left out of save backups
+- [x] New name: Backhoe, in full Backhoe Mod Loader. Installs over the old one. `mod-loader.log` and what mods see keep their names, so existing mods work
 
 ## Done in 0.8.0
 
@@ -64,6 +66,7 @@
 ## Later
 
 - [ ] The same update check for mods, which each need a place in `mod.ini` to say where they come from
+- [ ] Use the name Backhoe in the mods' own messages and READMEs, with their next versions
 - [ ] Update the mods for new game builds
 
 ## Mod ideas

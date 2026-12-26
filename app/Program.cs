@@ -1,4 +1,4 @@
-// The Mod Loader window. Saves tab: back up, restore, delete. Mods tab: what is installed.
+// The Backhoe window. Saves tab: back up, restore, delete. Mods tab: what is installed.
 //
 // For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --list-mods <file.txt> | --mod-on <folder> | --mod-off <folder>
 //                         --screenshot <file.png> [mods | busy | update] [scale]
@@ -15,8 +15,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Mod Loader for Dirt Town")]
-[assembly: AssemblyProduct("Mod Loader for Dirt Town")]
+[assembly: AssemblyTitle("Backhoe Mod Loader")]
+[assembly: AssemblyProduct("Backhoe Mod Loader")]
 [assembly: AssemblyCompany("StressfulGengar")]
 [assembly: AssemblyVersion("0.9.0.0")]
 
@@ -32,7 +32,7 @@ static class Program
             Application.SetCompatibleTextRenderingDefault(false);
             if (!first)
             {
-                if (args.Length == 0) MessageBox.Show("Mod Loader is already open.", MainWindow.Title);
+                if (args.Length == 0) MessageBox.Show("Backhoe is already open.", MainWindow.Title);
                 return 1;
             }
             var store = new SaveStore();

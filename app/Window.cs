@@ -1,4 +1,4 @@
-// The Mod Loader window. Saves: back up, restore, delete. Mods: what is installed, on or off.
+// The Backhoe window. Saves: back up, restore, delete. Mods: what is installed, on or off.
 // Along the bottom: this version, and the next one when there is one.
 using System;
 using System.Collections.Generic;
@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 class MainWindow : Form
 {
-    public const string Title = "Mod Loader for Dirt Town";
+    public const string Title = "Backhoe Mod Loader";
     const int W = 680, H = 690;    // everything below is laid out for this size, then scaled
 
     readonly SaveStore store;
@@ -184,8 +184,8 @@ class MainWindow : Form
     {
         if (newer == null) return;
         if (SaveStore.GameIsRunning()) { Say("Dirt Town is running. Close the game, then update.", MessageBoxIcon.Information); return; }
-        string ask = "Update Mod Loader from " + Updater.Current + " to " + newer.Version + "?\n\n" +
-                     "This window closes, your saves are backed up, and Mod Loader opens again when it is done. Your mods stay as they are.";
+        string ask = "Update Backhoe from " + Updater.Current + " to " + newer.Version + "?\n\n" +
+                     "This window closes, your saves are backed up, and Backhoe opens again when it is done. Your mods stay as they are.";
         if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         if (await Work("Downloading the update...", delegate { Updater.Install(newer); })) Close();
     }
@@ -204,8 +204,8 @@ class MainWindow : Form
         if (backdrop == null) { base.OnPaintBackground(e); return; }
         e.Graphics.DrawImageUnscaled(backdrop, 0, 0);
         const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
-        Ui.Text(e.Graphics, "Mod Loader", Ui.TitleFont, Ui.R(24, 14, 380, 50), Color.FromArgb(52, 34, 20), flags);
-        Ui.Text(e.Graphics, "for Dirt Town", Ui.SubTitle, Ui.R(27, 60, 300, 24), Color.FromArgb(52, 34, 20), flags);
+        Ui.Text(e.Graphics, "Backhoe", Ui.TitleFont, Ui.R(24, 14, 380, 50), Color.FromArgb(52, 34, 20), flags);
+        Ui.Text(e.Graphics, "Mod loader for Dirt Town", Ui.SubTitle, Ui.R(27, 60, 300, 24), Color.FromArgb(52, 34, 20), flags);
         if (busy) Ui.Wheel(e.Graphics, Ui.S(wheelAt), Ui.S(154), Ui.S(20), wheelAt * 57.3f / 20, true);
     }
 
@@ -367,13 +367,13 @@ class MainWindow : Form
         var found = new List<ModInfo>();
         try
         {
-            if (!mods.GameFound) problem = "The Dirt Town folder was not found. Run ModLoaderSetup.exe again.";
+            if (!mods.GameFound) problem = "The Dirt Town folder was not found. Run BackhoeSetup.exe again.";
             else
             {
                 found = mods.List();
                 version = mods.LoaderVersion();
-                if (version == null) problem = "The loader is missing, so no mods will run. Run ModLoaderSetup.exe again.";
-                else if (version == "") problem = "A different mod loader is in the game folder. Run ModLoaderSetup.exe again.";
+                if (version == null) problem = "The loader is missing, so no mods will run. Run BackhoeSetup.exe again.";
+                else if (version == "") problem = "A different mod loader is in the game folder. Run BackhoeSetup.exe again.";
             }
         }
         catch (Exception e) { problem = "The mods folder could not be read: " + e.Message; }

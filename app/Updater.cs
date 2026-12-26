@@ -1,4 +1,4 @@
-// Looks for a newer Mod Loader on its GitHub page, downloads it and starts its installer.
+// Looks for a newer Backhoe on its GitHub page, downloads it and starts its installer.
 //
 // This runs a downloaded program, so it is strict. The file must come from this project's own
 // releases over HTTPS, match the SHA-256 that GitHub lists, be signed by SignPath Foundation with
@@ -30,9 +30,9 @@ public static class Updater
 {
     const string Latest = "https://api.github.com/repos/Hoodedarche0/mod-loader/releases/latest";
     const string Downloads = "https://github.com/Hoodedarche0/mod-loader/releases/download/";
-    const string FileName = "ModLoaderSetup.exe", Product = "Mod Loader for Dirt Town", Signer = "SignPath Foundation";
+    const string FileName = "BackhoeSetup.exe", Product = "Backhoe Mod Loader", Signer = "SignPath Foundation";
     const string Settings = @"HKEY_CURRENT_USER\Software\Mod Loader for Dirt Town";
-    const string FolderPrefix = "ModLoaderUpdate-";
+    const string FolderPrefix = "BackhoeUpdate-";
     const int MaxInfo = 1 << 20, MaxSetup = 64 << 20;
 
     public static Version Current
@@ -129,7 +129,7 @@ public static class Updater
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var ask = (HttpWebRequest)WebRequest.Create(url);
-        ask.UserAgent = "ModLoader";      // GitHub wants a name. Nothing about the person or PC is sent.
+        ask.UserAgent = "Backhoe";      // GitHub wants a name. Nothing about the person or PC is sent.
         ask.Timeout = ask.ReadWriteTimeout = timeout;
         ask.MaximumAutomaticRedirections = 5;
         using (var answer = (HttpWebResponse)ask.GetResponse())

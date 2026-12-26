@@ -33,7 +33,7 @@ jobs:
           if (-not (Test-Path $iscc)) { throw "Inno Setup is missing from this build machine." }
           & $iscc /Q installer\mod-loader.iss
           if ($LASTEXITCODE) { exit 1 }
-          Get-FileHash dist\ModLoaderSetup.exe | Format-List
+          Get-FileHash dist\BackhoeSetup.exe | Format-List
       - name: Scan with Microsoft Defender
         run: |
           $scan = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
@@ -46,9 +46,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: matrix.os == 'windows-2022'
         with:
-          name: ModLoaderSetup
+          name: BackhoeSetup
           path: |
-            dist/ModLoaderSetup.exe
+            dist/BackhoeSetup.exe
             dist/version.dll
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -59,7 +59,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: ModLoaderSetup
-      - run: gh release create "$GITHUB_REF_NAME" ModLoaderSetup.exe --repo "$GITHUB_REPOSITORY" --title "Mod Loader $GITHUB_REF_NAME" --prerelease --notes "Test build. Run ModLoaderSetup.exe on Windows 10 or 11."
+          name: BackhoeSetup
+      - run: gh release create "$GITHUB_REF_NAME" BackhoeSetup.exe --repo "$GITHUB_REPOSITORY" --title "Backhoe $GITHUB_REF_NAME" --prerelease --notes "Test build. Run BackhoeSetup.exe on Windows 10 or 11."
         env:
           GH_TOKEN: ${{ github.token }}

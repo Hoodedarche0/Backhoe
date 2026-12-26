@@ -20,7 +20,7 @@ public class ModStore
     public ModStore() : this(ReadGameFolder()) { }
     public ModStore(string gameFolder) { game = gameFolder; }
 
-    // Setup writes this down.
+    // Setup writes this down. The key and the program folder kept the name this app had until 0.8.0.
     static string ReadGameFolder()
     {
         return Registry.GetValue(@"HKEY_CURRENT_USER\Software\Mod Loader for Dirt Town", "GameFolder", null) as string;
@@ -34,13 +34,16 @@ public class ModStore
     {
         string dll = Path.Combine(game, "version.dll");
         if (!File.Exists(dll)) return null;
-        const string marker = "Mod Loader for Dirt Town ";
         if (new FileInfo(dll).Length > 4 << 20) return "";
         string text = Encoding.GetEncoding(28591).GetString(File.ReadAllBytes(dll));
-        int at = text.IndexOf(marker, StringComparison.Ordinal);
-        if (at < 0) return "";
-        string rest = text.Substring(at + marker.Length, Math.Min(20, text.Length - at - marker.Length));
-        return new string(rest.TakeWhile(c => char.IsDigit(c) || c == '.').ToArray());
+        foreach (string marker in new[] { "Backhoe Mod Loader ", "Mod Loader for Dirt Town " })    // now, and until 0.8.0
+        {
+            int at = text.IndexOf(marker, StringComparison.Ordinal);
+            if (at < 0) continue;
+            string rest = text.Substring(at + marker.Length, Math.Min(20, text.Length - at - marker.Length));
+            return new string(rest.TakeWhile(c => char.IsDigit(c) || c == '.').ToArray());
+        }
+        return "";
     }
 
     public List<ModInfo> List()

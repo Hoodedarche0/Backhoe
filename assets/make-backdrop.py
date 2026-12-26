@@ -97,8 +97,16 @@ for i in range(170):
 tread(0, W, 139, 30, "#67321b", "#c27a4e")
 tread(0, W, 657, 26, "#3f1d12", "#84492d")
 
-# the wheel loader, carrying the block from the logo
+# the backhoe, carrying the block from the logo. Its digging arm is at the back, on the left
 add('<g transform="translate(424 8)">')
+add('<path d="M6 58 L16 58 L16 80 L4 80 Z" fill="#7c5206"/>')                                                  # the post it swings on
+add('<path d="M14 66 L-8 34 Q-14 24 -26 21 L-24 11 Q-6 13 2 27 L22 58 Z" fill="#f2ae1c"/>')                   # boom
+add('<path d="M14 66 L-8 34 Q-14 24 -26 21 L-25.4 17.5 Q-12 20 -4 32 L18 62 Z" fill="#c98608"/>')
+add('<path d="M8 44 L-10 22 L-7 20 L11 42 Z" fill="#8d8f8e"/>')                                                # ram
+add('<path d="M-31 10 L-21 14 L-41 66 L-49 63 Z" fill="#f2ae1c"/><path d="M-31 10 L-28 11.2 L-46 64 L-49 63 Z" fill="#c98608"/>')   # stick
+add('<path d="M-52 60 L-36 66 Q-32 84 -44 92 L-62 86 L-59 82 L-50 82 Q-46 76 -52 60 Z" fill="#3a3634"/>')      # bucket
+add('<path d="M-62 86 L-68 90 L-58 88 Z M-56 88 L-61 93 L-51 90 Z M-50 90 L-54 95 L-45 92 Z" fill="#d9dad8"/>')  # teeth
+add('<circle cx="-26" cy="16" r="4" fill="#3a3634"/><circle cx="-44" cy="63" r="3.4" fill="#7c5206"/><circle cx="12" cy="62" r="4" fill="#3a3634"/>')   # pins
 add('<path d="M96 60 L150 78 L148 87 L92 70 Z" fill="#c98608"/>')                                            # lift arm
 add('<path d="M116 60 L143 76 L140 80 L113 64 Z" fill="#8d8f8e"/>')                                          # ram
 poly([(158, 34), (183, 43), (183, 66), (158, 76), (134, 66), (134, 43)], "#fff1cf")                          # block

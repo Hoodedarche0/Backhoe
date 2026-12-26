@@ -1,15 +1,15 @@
-<img src="assets/logo.png" width="96" alt="Mod Loader logo: a digging bucket carrying a block">
+<img src="assets/logo.png" width="96" alt="Backhoe logo: a digging bucket carrying a block">
 
-# Mod Loader for Dirt Town
+# Backhoe
 
-Adds mods to [Dirt Town](https://store.steampowered.com/app/5275590/Dirt_Town/) without changing any game files. One small installer, Windows 10 and 11.
+A mod loader that digs around in the back end, so you can add mods to [Dirt Town](https://store.steampowered.com/app/5275590/Dirt_Town/) without changing any game files. One small installer, Windows 10 and 11.
 
 > **Early test build.** Installing, loading a mod and uninstalling are tested automatically on Windows with a stand-in game. It still needs testing with the real one.
 
 ## Install
 
 1. Close Dirt Town.
-2. Run `ModLoaderSetup.exe`. It finds your Dirt Town folder through Steam. If it picks the wrong one, choose the folder that contains `dirttown.exe`.
+2. Run `BackhoeSetup.exe`. It finds your Dirt Town folder through Steam. If it picks the wrong one, choose the folder that contains `dirttown.exe`.
 3. Start the game, then open `mods\mod-loader.log` in the game folder. It lists the game build and every mod it loaded.
 
 Windows may say **"Windows protected your PC"** because the installer is not code signed. If you got it from this repository, choose **More info**, then **Run anyway**.
@@ -18,7 +18,7 @@ There is no admin prompt. The loader installs for your Windows account only.
 
 ## Back up and restore saves
 
-Close the game, open **Mod Loader for Dirt Town** from the desktop or Start menu, and use the **Saves** tab.
+Close the game, open **Backhoe Mod Loader** from the desktop or Start menu, and use the **Saves** tab.
 
 - **Back up my saves now** makes a new dated backup.
 - **Restore the selected backup** puts that one back. It asks first.
@@ -28,7 +28,7 @@ It is hard to go wrong:
 
 - Your current saves are backed up before every restore. To undo a restore, restore the backup marked "Before a restore".
 - The buttons are off while the game is running.
-- If a copy fails or the PC loses power part way, your saves stay as they were, or are put right the next time you open Mod Loader.
+- If a copy fails or the PC loses power part way, your saves stay as they were, or are put right the next time you open Backhoe.
 - Backups are only deleted when you ask, not even by uninstalling.
 
 If Steam asks which saves to keep after a restore, choose the ones on this PC.
@@ -60,15 +60,15 @@ Mods are programs with full access to your files. Only install ones you trust, a
 
 ## Updates
 
-Mod Loader looks for a newer version when you open it. If there is one, a yellow button appears at the bottom of the window. Nothing is downloaded or installed until you click it and say yes.
+Backhoe looks for a newer version when you open it. If there is one, a yellow button appears at the bottom of the window. Nothing is downloaded or installed until you click it and say yes.
 
-An update backs up your saves, keeps your mods and settings, and opens Mod Loader again when it is done. Close the game first. **Turn off update checks** is at the bottom of the window.
+An update backs up your saves, keeps your mods and settings, and opens Backhoe again when it is done. Close the game first. **Turn off update checks** is at the bottom of the window.
 
 Mods are not updated this way yet.
 
 ## Uninstall
 
-Close the game, then use **Settings > Apps > Installed apps** (Windows 11), **Settings > Apps** (Windows 10) or **Control Panel > Programs and Features**. Look for **Mod Loader for Dirt Town**.
+Close the game, then use **Settings > Apps > Installed apps** (Windows 11), **Settings > Apps** (Windows 10) or **Control Panel > Programs and Features**. Look for **Backhoe Mod Loader**.
 
 Your saves and save backups are not touched. Your mods stay in the `mods` folder and do nothing without the loader. Delete the folder if you do not want them.
 
@@ -107,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File app\build.ps1
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" installer\mod-loader.iss
 ```
 
-The installer is `dist\ModLoaderSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.9.0` publishes a release.
+The installer is `dist\BackhoeSetup.exe`. GitHub Actions also builds and tests it on every push. Pushing a tag such as `v0.9.0` publishes a release.
 
 ## Code signing policy
 
@@ -115,11 +115,11 @@ Releases are not signed yet. We plan to apply to SignPath Foundation, which sign
 
 - **Who does what:** [StressfulGengar](https://github.com/Hoodedarche0) maintains the project, reviews every change and approves every release.
 - **What gets signed:** only files that GitHub Actions builds from the source in this repository.
-- **Changes to your PC:** setup adds `version.dll` and a `mods` folder to the game's folder, the Mod Loader app, its shortcuts and an entry in Windows' list of apps. Uninstalling removes them, except your mods and save backups.
+- **Changes to your PC:** setup adds `version.dll` and a `mods` folder to the game's folder, the Backhoe app, its shortcuts and an entry in Windows' list of apps. Uninstalling removes them, except your mods and save backups.
 
 ## Privacy
 
-Mod Loader collects nothing about you, and has no accounts or statistics. Its log and your save backups stay on your PC.
+Backhoe collects nothing about you, and has no accounts or statistics. Its log and your save backups stay on your PC.
 
 When you open the app, it asks GitHub for the newest version number. No information about you or your PC is added to that request, but GitHub sees your IP address, as any website does ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). You can turn this off at the bottom of the window. The loader inside the game never goes online. Mods are separate programs and can behave differently.
 

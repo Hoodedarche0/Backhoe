@@ -6,7 +6,7 @@
 
 - **Mods run as you.** A mod is a normal program inside the game. It can read your files and use your network connection. The loader does not and cannot sandbox it.
 - **Do not run the game as administrator.** The mods folder can be changed by any program running under your account, so an elevated game would give those programs admin rights.
-- **The loader inside the game has no network code.** Only the Mod Loader app goes online, to look for its own updates on GitHub. That can be turned off.
+- **The loader inside the game has no network code.** Only the Backhoe app goes online, to look for its own updates on GitHub. That can be turned off.
 - **The installer is not code signed.** Only use one that came from this repository's own builds.
 
 ## How it is protected

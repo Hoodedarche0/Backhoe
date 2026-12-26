@@ -2,7 +2,7 @@
 # Run "python build.py --test" and build the installer first.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$setup = Join-Path $root 'dist\ModLoaderSetup.exe'
+$setup = Join-Path $root 'dist\BackhoeSetup.exe'
 $game = Join-Path $env:TEMP 'Dirt Town Test'
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6C1C6E0B-6D0F-4C7E-9B0E-5C0A7B5D2F41}_is1'
 
@@ -27,7 +27,7 @@ Check 'and adds nothing to it' (-not (Test-Path "$game\version.dll"))
 Copy-Item (Join-Path $root 'build\test\dirttown.exe') $game
 # Signing needs the same product name and version in every file.
 $info = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root 'dist\version.dll'))
-$appInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root 'dist\ModLoader.exe'))
+$appInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root 'dist\Backhoe.exe'))
 $setupInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($setup)
 foreach ($i in $info, $appInfo, $setupInfo) { Write-Host "ok: details: $($i.ProductName.Trim()) | $($i.ProductVersion.Trim()) | $($i.CompanyName.Trim())" }
 Check 'all three files name the same product' (@($info, $appInfo, $setupInfo | ForEach-Object { $_.ProductName.Trim() } | Select-Object -Unique).Count -eq 1)
@@ -67,7 +67,7 @@ foreach ($f in 'saves\site one\deep\world.save', 'saves\empty.save', 'owned.toml
 Check 'photos and downloaded mods are left out' (-not (Test-Path "$($copy[0].FullName)\1234\photos") -and -not (Test-Path "$($copy[0].FullName)\1234\workshop-mods"))
 Check 'so are debug dumps and logs' (-not (Test-Path "$($copy[0].FullName)\1234\dumps") -and -not (Test-Path "$($copy[0].FullName)\1234\log"))
 $entry = Get-ItemProperty $uninstallKey
-Check 'it is in the Windows apps list' ($entry.DisplayName -eq 'Mod Loader for Dirt Town')
+Check 'it is in the Windows apps list' ($entry.DisplayName -eq 'Backhoe Mod Loader')
 Write-Host "    version $($entry.DisplayVersion), publisher $($entry.Publisher)"
 
 Copy-Item (Join-Path $root 'build\test\mods\test-mod') "$game\mods" -Recurse
@@ -86,17 +86,22 @@ $programs = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town"
 $desktop = [Environment]::GetFolderPath('Desktop')
 Set-Content "$programs\DirtTownSaveManager.exe" 'from 0.4.0'
 Set-Content "$desktop\Dirt Town Save Manager.lnk" 'from 0.4.0'
+$oldGroup = Join-Path ([Environment]::GetFolderPath('Programs')) 'Mod Loader for Dirt Town'
+New-Item $oldGroup -ItemType Directory -Force | Out-Null
+Set-Content "$oldGroup\Mod Loader for Dirt Town.lnk", "$desktop\Mod Loader for Dirt Town.lnk", "$programs\ModLoader.exe" 'from 0.8.0'
+[IO.File]::WriteAllText("$game\version.dll", 'pretend loader. Mod Loader for Dirt Town 0.8.0')
 Check 'installing again over the top succeeds' ((Run $setup $quiet) -eq 0)
 Check 'the old Save Manager app and shortcut are replaced' (-not (Test-Path "$programs\DirtTownSaveManager.exe") -and -not (Test-Path "$desktop\Dirt Town Save Manager.lnk"))
+Check 'and so are the ones from when it was called Mod Loader' (-not (Test-Path $oldGroup) -and -not (Test-Path "$desktop\Mod Loader for Dirt Town.lnk") -and -not (Test-Path "$programs\ModLoader.exe") -and (Test-Path "$desktop\Backhoe Mod Loader.lnk"))
 Check 'and makes a second backup, keeping the first' (@(Get-ChildItem $backups).Count -eq 2 -and (Test-Path $copy[0].FullName))
 Check 'the set-aside loader is still the original' ((Get-Content "$game\version.dll.before-mod-loader") -like 'pretend*')
 
 # ---- The app
-$app = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town\ModLoader.exe"
+$app = "$env:LOCALAPPDATA\Programs\Mod Loader for Dirt Town\Backhoe.exe"
 $live = "$data\1234"
 function NoLeftovers { return -not (Test-Path "$data.restoring") -and -not (Test-Path "$data.replaced") }
 function Names { return @(Get-ChildItem $backups -Directory | Sort-Object Name | ForEach-Object Name) }
-Check 'the app is installed, with a desktop shortcut' ((Test-Path $app) -and (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Mod Loader for Dirt Town.lnk"))
+Check 'the app is installed, with a desktop shortcut' ((Test-Path $app) -and (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Backhoe Mod Loader.lnk"))
 
 $before = Names
 Check 'its backup works' ((Run $app '--backup') -eq 0)
@@ -186,25 +191,25 @@ $json = Join-Path $env:TEMP 'release.json'
 $answer = Join-Path $env:TEMP 'answer.txt'
 $page = 'https://github.com/Hoodedarche0/mod-loader/releases/download'
 $hash = 'a' * 64
-function Release($tag, $url, $digest, $name = 'ModLoaderSetup.exe', $extra = '') {
+function Release($tag, $url, $digest, $name = 'BackhoeSetup.exe', $extra = '') {
     Set-Content $json "{`"tag_name`":`"$tag`",`"draft`":false$extra,`"assets`":[{`"name`":`"notes.txt`"},{`"name`":`"$name`",`"browser_download_url`":`"$url`",`"digest`":`"$digest`"}]}"
     Run $app "--read-release `"$json`" `"$answer`"" | Out-Null
     return Get-Content $answer -Raw
 }
 $own = $appInfo.ProductVersion.Trim() -replace '^(\d+\.\d+\.\d+).*', '$1'
-Check 'a newer release is offered' ((Release 'v9.8.7' "$page/v9.8.7/ModLoaderSetup.exe" "sha256:$hash") -eq "9.8.7|$page/v9.8.7/ModLoaderSetup.exe|$hash")
-Check 'the same version is not' ((Release "v$own" "$page/v$own/ModLoaderSetup.exe" "sha256:$hash") -eq 'newest')
-Check 'nor an older one' ((Release 'v0.1.0' "$page/v0.1.0/ModLoaderSetup.exe" "sha256:$hash") -eq 'newest')
-Check 'nor a test release' ((Release 'v9.8.7' "$page/v9.8.7/ModLoaderSetup.exe" "sha256:$hash" 'ModLoaderSetup.exe' ',"prerelease":true') -eq 'newest')
-Check 'a download from elsewhere is refused' ((Release 'v9.8.7' 'https://example.com/ModLoaderSetup.exe' "sha256:$hash") -like 'failed*')
-Check 'so is one from another project' ((Release 'v9.8.7' 'https://github.com/other/mod-loader/releases/download/v9.8.7/ModLoaderSetup.exe' "sha256:$hash") -like 'failed*')
-Check 'so is one with no checksum' ((Release 'v9.8.7' "$page/v9.8.7/ModLoaderSetup.exe" '') -like 'failed*')
+Check 'a newer release is offered' ((Release 'v9.8.7' "$page/v9.8.7/BackhoeSetup.exe" "sha256:$hash") -eq "9.8.7|$page/v9.8.7/BackhoeSetup.exe|$hash")
+Check 'the same version is not' ((Release "v$own" "$page/v$own/BackhoeSetup.exe" "sha256:$hash") -eq 'newest')
+Check 'nor an older one' ((Release 'v0.1.0' "$page/v0.1.0/BackhoeSetup.exe" "sha256:$hash") -eq 'newest')
+Check 'nor a test release' ((Release 'v9.8.7' "$page/v9.8.7/BackhoeSetup.exe" "sha256:$hash" 'BackhoeSetup.exe' ',"prerelease":true') -eq 'newest')
+Check 'a download from elsewhere is refused' ((Release 'v9.8.7' 'https://example.com/BackhoeSetup.exe' "sha256:$hash") -like 'failed*')
+Check 'so is one from another project' ((Release 'v9.8.7' 'https://github.com/other/mod-loader/releases/download/v9.8.7/BackhoeSetup.exe' "sha256:$hash") -like 'failed*')
+Check 'so is one with no checksum' ((Release 'v9.8.7' "$page/v9.8.7/BackhoeSetup.exe" '') -like 'failed*')
 Check 'so is a release with no installer' ((Release 'v9.8.7' "$page/v9.8.7/other.exe" "sha256:$hash" 'other.exe') -like 'failed*')
-Check 'so is a strange version' ((Release '../v9.8.7' "$page/v9.8.7/ModLoaderSetup.exe" "sha256:$hash") -like 'failed*')
+Check 'so is a strange version' ((Release '../v9.8.7' "$page/v9.8.7/BackhoeSetup.exe" "sha256:$hash") -like 'failed*')
 Check 'asking GitHub never breaks the app' ((Run $app "--check-for-update `"$answer`"") -eq 0)
 Write-Host "ok: GitHub says: $(Get-Content $answer -Raw)"
 
-$sample = Join-Path $env:TEMP 'ModLoaderSetup-sample.exe'
+$sample = Join-Path $env:TEMP 'BackhoeSetup-sample.exe'
 function Verify($version = $own) { return Run $app "--verify-setup `"$sample`" $((Get-FileHash $sample).Hash.ToLower()) $version" }
 Copy-Item $setup $sample -Force
 Check 'an unsigned installer is refused' ((Verify) -eq 1)
@@ -245,7 +250,7 @@ Check 'an update waits for the app to close' (-not $update.HasExited -and -not (
 Stop-Process -Id $open.Id
 Check 'then installs' ($update.WaitForExit(60000) -and $update.ExitCode -eq 0 -and (Test-Path "$game\version.dll"))
 Start-Sleep 3
-$again = @(Get-Process ModLoader -ErrorAction SilentlyContinue)
+$again = @(Get-Process Backhoe -ErrorAction SilentlyContinue)
 Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.Id)
 $again | Stop-Process
 Start-Sleep 1

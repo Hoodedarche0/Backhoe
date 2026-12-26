@@ -1,4 +1,4 @@
-// Mod Loader for Dirt Town. Built as version.dll and placed next to dirttown.exe.
+// Backhoe, a mod loader for Dirt Town. Built as version.dll and placed next to dirttown.exe.
 //
 // Windows loads it because the game imports version.dll. It passes those calls to the
 // real one in System32, then loads each mods\<name>\<name>.dll. No game file is changed.
@@ -22,7 +22,7 @@ static const char* const kReal[17] = {
 
 // The installer looks for this text to tell this loader from another one.
 extern "C" __declspec(dllexport) const char ModLoaderVersion[];
-extern "C" const char ModLoaderVersion[] = "Mod Loader for Dirt Town 0.9.0";
+extern "C" const char ModLoaderVersion[] = "Backhoe Mod Loader 0.9.0";
 
 // ---- small helpers (the loader uses no C runtime) ---------------------------
 static WCHAR g_mods[MAX_PATH + 8];          // "<game>\mods\"
@@ -175,7 +175,7 @@ static bool ReadImage() {
 static void LoadMod(const WCHAR* name) {
     WCHAR path[MAX_PATH * 2];
     if (!Join(path, MAX_PATH * 2, g_mods, name, L"\\", name) || !Join(path, MAX_PATH * 2, path, L".dll")) return;
-    if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;   // not a Mod Loader mod
+    if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;   // not a mod for this loader
     Text t; t << name;
     WCHAR ini[MAX_PATH * 2], version[32];
     if (Join(ini, MAX_PATH * 2, g_mods, name, L"\\mod.ini") &&
@@ -191,7 +191,7 @@ static void LoadMod(const WCHAR* name) {
     if (!h) { t << "could not be loaded, Windows error "; Line(t.num(GetLastError(), 10).s); return; }
     typedef int (*InitFn)(const ModLoaderApi*);
     InitFn init = (InitFn)(void*)GetProcAddress(h, "ModLoaderInit");
-    if (!init) { Line((t << "is not a Mod Loader mod (no ModLoaderInit)").s); return; }
+    if (!init) { Line((t << "is not a mod for this loader (no ModLoaderInit)").s); return; }
     Line((t << (init(&g_api) ? "active" : "loaded but not active, see the lines above")).s);
 }
 
