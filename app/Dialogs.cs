@@ -150,7 +150,7 @@ class CrewWindow : NotesWindow
         compare.Click += delegate { Compare(); };
         summary.Bounds = Ui.R(20, 262, 576, 40);
         summary.Show("Nothing is downloaded or changed by a code.", false);
-        Say("For co-op, everyone needs the same mods that say so, such as Big Crew.", Ui.R(20, 200, 580, 24));
+        Say("For co-op, everyone needs mods like Big Crew and More Dynamite.", Ui.R(20, 200, 580, 24));
         Say("Mods like Drill Depth only matter to the person using them.", Ui.R(20, 224, 580, 24));
         Controls.AddRange(new Control[] { copy, compare, summary });
         Fill(new Row[0], -1);

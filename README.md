@@ -61,7 +61,7 @@ Dirt Town\
 
 ## Play with friends
 
-Some mods, such as Big Crew, need everyone in the session to have them. Click **Crew code**, then **Copy**, and send the code to your friends. They paste theirs, or yours, and click **Compare** to see which mods are missing, turned off, or a different version or setting.
+Some mods, such as Big Crew, need everyone in the session to have them. Click **Crew code**, then **Copy**, and send the code to your friends. They paste it in the same window and click **Compare** to see which mods are missing, turned off, or different from yours.
 
 A code lists the mods you have on, with their versions and settings. It holds nothing about you or your PC. Reading one never downloads or changes anything.
 
