@@ -218,6 +218,23 @@ static bool BeginRecord(uint32_t* crashes) {
     return true;
 }
 
+// ---- trial: veilednet's Dirt Town Mod Loader (MIT) as a guest ------------------
+// Its mods look for these in the version.dll beside the game, so they are passed on. See version.def.
+static HMODULE g_guest;
+template <class F> static F Guest(const char* name) { return g_guest ? (F)(void*)GetProcAddress(g_guest, name) : 0; }
+extern "C" const void* GuestApi(int version) {
+    typedef const void* (*Fn)(int);
+    Fn f = Guest<Fn>("ModLoaderApi"); return f ? f(version) : 0;
+}
+extern "C" float GuestNoticeBottom() {
+    typedef float (*Fn)();
+    Fn f = Guest<Fn>("ModLoaderNoticeBottom"); return f ? f() : 0.0f;
+}
+extern "C" int GuestMachineDisplay(const char* record, char* out, unsigned n) {
+    typedef int (*Fn)(const char*, char*, unsigned);
+    Fn f = Guest<Fn>("ModLoaderMachineDisplay"); return f ? f(record, out, n) : 0;
+}
+
 // ---- startup ----------------------------------------------------------------
 static bool ReadImage() {
     g_game = (uint8_t*)GetModuleHandleW(0);
@@ -247,6 +264,11 @@ static void LoadMod(const WCHAR* name, uint32_t crashes) {
     WCHAR off[MAX_PATH * 2];
     if (Join(off, MAX_PATH * 2, g_mods, name, L"\\disabled") && GetFileAttributesW(off) != INVALID_FILE_ATTRIBUTES) {
         Line((t << "turned off (disabled file)").s);
+        return;
+    }
+    WCHAR toml[MAX_PATH * 2];
+    if (Join(toml, MAX_PATH * 2, g_mods, name, L"\\mod.toml") && GetFileAttributesW(toml) != INVALID_FILE_ATTRIBUTES) {
+        Line((t << "left to the other loader").s);
         return;
     }
     WriteRecord(START_LOADING, name, crashes);
@@ -319,6 +341,11 @@ extern "C" BOOL WINAPI DllMain(HINSTANCE self, DWORD why, LPVOID) {
     if (lstrcmpiW(path + cut, L"dirttown.exe")) return TRUE;
     path[cut] = 0;
     if (!Join(g_mods, MAX_PATH + 8, path, L"mods\\")) return TRUE;
+
+    // It replaces game files, so it has to be in before the game reads its first one.
+    WCHAR guest[MAX_PATH * 2];
+    if (Join(guest, MAX_PATH * 2, g_mods, L".other-loader\\dtml.dll") && GetFileAttributesW(guest) != INVALID_FILE_ATTRIBUTES)
+        g_guest = LoadLibraryExW(guest, 0, LOAD_LIBRARY_SEARCH_SYSTEM32);
 
     // Mods load on a separate thread: loading DLLs inside DllMain can deadlock.
     HANDLE th = CreateThread(0, 0, Start, 0, 0, 0);

@@ -17,3 +17,6 @@ EXPORTS
     VerLanguageNameW = proxy_VerLanguageNameW @15
     VerQueryValueA = proxy_VerQueryValueA @16
     VerQueryValueW = proxy_VerQueryValueW @17
+    ModLoaderApi = GuestApi
+    ModLoaderNoticeBottom = GuestNoticeBottom
+    ModLoaderMachineDisplay = GuestMachineDisplay

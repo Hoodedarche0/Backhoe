@@ -1,0 +1,27 @@
+# Only on its own branch. The normal build in build.yml is unchanged. Publishes nothing.
+name: trial, two loaders
+on:
+  push:
+    branches: [trial-other-loader]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: veilednet/DirtTownModLoader
+          ref: 8f388d912d418becb297ddf55fd893338b92c6ae
+          path: theirs
+          persist-credentials: false
+      - run: python build.py --test
+      - shell: cmd
+        run: |
+          call theirs\tools\vsenv.bat || exit /b 1
+          cl /nologo /LD /MT /EHsc /std:c++20 /I theirs\sdk tests\trial\bridge-test.cpp /Fe:bridge-test.dll
+      - run: ./tests/trial/trial.ps1
