@@ -39,7 +39,7 @@
 
 ## Done in 0.11.0
 
-- [x] A Play button that starts the game through Steam
+- [x] A Play button that starts the game through Steam. Confirmed on a real PC, December 25 2026
 
 ## Done in 0.10.0
 
