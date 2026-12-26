@@ -10,7 +10,10 @@
   - Host upload: 130 KB/s on average, about 1.1 MB/s for a few seconds as someone joins
   - Everyone joined through Steam's normal join, with no problems
   - All five had the loader and Big Crew installed, so this did not test guests without the mod
-- [ ] Five players for a longer session, with digging, leaving and rejoining, then loading the save
+- [x] The fifth player left and rejoined, December 25 2026: back in the same place in the crew, ground and records received 8.2 seconds after joining, linked to everyone again, no errors
+  - The dump, about ten minutes after the fifth first joined: 99 frames a second, 3 ms of the 16.7 ms a game step may take, no packets lost
+- [ ] Load a save made with five players, with the full crew and then with fewer people
+- [ ] Five players for an hour or more
 - [ ] Six to eight players
 - [ ] Restore a real save and see how Steam Cloud reacts
 - [ ] Move the repositories to an account that is not tied to the owner, if wanted
