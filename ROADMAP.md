@@ -15,7 +15,8 @@
 - [ ] Load a save made with five players, with the full crew and then with fewer people
 - [ ] Five players for an hour or more
 - [ ] Six to eight players
-- [ ] Restore a real save and see how Steam Cloud reacts
+- [x] Restored a real save with the app, December 25 2026
+- [ ] See how Steam Cloud reacts to a restored save
 - [ ] Move the repositories to an account that is not tied to the owner, if wanted
 - [ ] **Code signing**, so Windows stops showing "Unknown publisher"
   - Sign `ModLoaderSetup.exe`, the uninstaller, `ModLoader.exe` and `version.dll`, all in the GitHub build
@@ -64,10 +65,10 @@ Each mod gets its own repository, like Big Crew.
   - [ ] See it in the running game: does it show, and where
   - [x] Put it in its own private repository
   - [ ] Alternate, for later: bring back the look of the old black DRILL panel at the bottom left. The loader has to learn to draw on screen first, which other mods could use too
-- [ ] **More dynamite:** place more than 3 charges at once. The easy one, and next
-  - The limit is `max_charges`, which the game reads in one place (`0x6f380b` in build `8bc760ee0dcf`), so one HookCall should cover it
-  - The number goes in a config file, like Big Crew's player limit
-  - Check: whether the host's number, each player's, or both count in co-op, and how many blasts at once stay smooth
+- [ ] **More Dynamite 0.1.0:** 12 loaded charges at once instead of 3, or any number from 3 to 99. Built, and right against the game file
+  - The limit is per player. Everyone needs the mod, because each game refuses the others' charges over its own limit. Players may use different numbers
+  - [ ] Try it in the running game: alone with 6 and 12, then in co-op, and see how a big blast runs
+  - [ ] Put it in its own private repository
 - [ ] **Rescue crane:** lift, carry and right stuck machines
   - The game loads vehicle mods itself, and joining a session downloads the host's. This needs no Mod Loader
   - The parts exist in the game's mod format: hinges, sliders, rams, a winch with a remote, tow rings. Moving parts are described in text files and scripts, not hand animated
