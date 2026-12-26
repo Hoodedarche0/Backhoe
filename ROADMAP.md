@@ -130,6 +130,24 @@
 
 Each mod gets its own repository, like Big Crew.
 
+**When the game allows 8 players by itself.** Expected soon, not announced where we could check it.
+
+- [ ] First, on the new build: compare every address of all three mods, and test them. Until then they turn themselves off
+- [ ] Big Crew has no job left at 8. Look at going past it, up to 16
+  - In build `8bc760ee0dcf`, 8 is built in: 8 player bodies per site, per-player data in groups of 8, and player numbers checked against 7 in the links, map marks, machine requests and list clean-up
+  - Find out whether the update made room for more than 8. If not, every fixed group of 8 has to be found and made bigger, in what is sent, saved and shown. A missed one can damage a save
+  - Try 9 before 16, on a copied save. Watch the host's upload, which already reached 1.1 MB/s as a fifth player joined
+- [ ] Check what saves made with Big Crew do in the new version
+
+**Next mod ideas**, after checking what others have made and what the developers plan (snow next, then forestry, roads, mining, racing and mud)
+
+- [ ] Support for mods made for veilednet's Dirt Town Mod Loader (MIT licence). Find out what is realistic first
+- [ ] Blast timing: a set delay between charges, in More Dynamite
+- [ ] Shift report: tonnes, earnings and trip times, shown in Backhoe after playing
+- [ ] Contract board: new jobs in the game's own job format
+- [ ] Crew bonus for more than 4 players. It stops at 2x now. The update may change this, so wait for it
+- [ ] Crew ping: a marker everyone sees. Wait for the update too
+
 - [x] **Big Crew 0.1.2:** public since December 25 2026
 
 - [x] **Drill Depth 0.1.1:** shows "drilling 0.84 m" while drilling, as the game did before December 10. Built, and right against the game file
