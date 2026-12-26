@@ -61,3 +61,18 @@ Each mod gets its own repository, like Big Crew.
   - [ ] See it in the running game: does it show, and where
   - [x] Put it in its own private repository
   - [ ] Alternate, for later: bring back the look of the old black DRILL panel at the bottom left. The loader has to learn to draw on screen first, which other mods could use too
+- [ ] **More dynamite:** place more than 3 charges at once. The easy one, and next
+  - The limit is `max_charges`, which the game reads in one place (`0x6f380b` in build `8bc760ee0dcf`), so one HookCall should cover it
+  - The number goes in a config file, like Big Crew's player limit
+  - Check: whether the host's number, each player's, or both count in co-op, and how many blasts at once stay smooth
+- [ ] **Rescue crane:** lift, carry and right stuck machines
+  - The game loads vehicle mods itself, and joining a session downloads the host's. This needs no Mod Loader
+  - The parts exist in the game's mod format: hinges, sliders, rams, a winch with a remote, tow rings. Moving parts are described in text files and scripts, not hand animated
+  - Start from the developers' example mods zip (the MODS page in the game, or their Discord). Its pickup truck has the winch, its excavator the turning cab and arm
+  - Find out first: can the winch line lift a hanging machine safely, or only pull one along the ground
+  - Try the Workshop's recovery vehicles before building, to see what is missing
+- [ ] **Bigger dump trucks**
+  - Same mod format, and simpler than the crane: the example mods include the game's own articulated hauler
+  - Maz Haulers 2.0 on the Workshop already has six trucks. Try it before building, and make what it lacks, such as a rigid quarry truck
+  - Find out first: how much loose dirt a bed can carry before the game slows down, above all in co-op
+- Rules for vehicle mods: our own models, no real brand names or logos, and no parts from other people's mods unless their licence allows it
