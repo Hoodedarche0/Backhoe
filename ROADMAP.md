@@ -3,7 +3,9 @@
 ## Before going public
 
 - [x] First real launch with Dirt Town: loader and Big Crew both start (0.4.0)
-- [ ] Play a world with the mods on, then a session with 5 or more players
+- [x] Solo: play a world with the mods on, save and reload
+- [ ] Two players, with the guest not using the mod
+- [ ] A session with 5 or more players
 - [ ] Restore a real save and see how Steam Cloud reacts
 - [ ] Move the repositories to an account that is not tied to the owner, if wanted
 - [ ] **Code signing**, so Windows stops showing "Unknown publisher"
