@@ -21,6 +21,7 @@ public class ModInfo
     public bool Misplaced;   // a machine that is not where the game or the other loader takes it
     public List<string> Machines = new List<string>();     // the ids of the machines it hands to the game
     public bool OffInGame;   // a machine that is switched off on the game's own MODS page
+    public string Refused;   // why the game would not load the machine the last time, or null
     public bool Unzipped;    // the mod is somewhere deep inside: someone unzipped a download here by hand
     public List<string> GameBuilds = new List<string>();   // the game versions it says it is for, if it says
 }
@@ -168,16 +169,22 @@ public class ModStore
                 string line;
                 while ((line = r.ReadLine()) != null)
                 {
-                    if (line.Length > 1000 || line.IndexOf("mod", StringComparison.Ordinal) < 0) continue;
+                    if (line.IndexOf("mod", StringComparison.Ordinal) < 0) continue;
+                    if (line.Length > 1000) line = line.Substring(0, 1000);
+                    Match no = Regex.Match(line, @"\bmod: refused .*?[\\/]mods[\\/]([^\\/:]+): (.+)");
+                    ModInfo bad;
+                    if (no.Success && machines.TryGetValue(no.Groups[1].Value, out bad)) { bad.Refused = ZipHelp.Refusal(no.Groups[2].Value); continue; }
                     Match said = Regex.Match(line, @"\bmod:? (?:'([^']+)' switched (on|off)\b|loaded '([^']+)')");
                     ModInfo m;
                     if (!said.Success || !machines.TryGetValue(said.Groups[1].Success ? said.Groups[1].Value : said.Groups[3].Value, out m)) continue;
                     m.OffInGame = said.Groups[2].Value == "off";
+                    m.Refused = null;
                 }
             }
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
+        foreach (ModInfo m in list.Where(m => m.Refused != null)) m.State = "On here, but the game refused it. See the Health check";
         foreach (ModInfo m in list.Where(m => m.OffInGame)) m.State = "On here, but switched off on the game's MODS page";
     }
 

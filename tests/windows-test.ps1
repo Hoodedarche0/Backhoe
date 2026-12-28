@@ -239,6 +239,29 @@ Zip @{ 'truck/mod.toml' = 'format = 2' }
 Check 'so is a mod for the game itself' ((Add) -like "refused:*game's own Mods page*")
 Zip @{ 'notes.txt' = 'hello' }
 Check 'so is a zip with no mod' ((Add) -like 'refused:*no Backhoe mod*')
+# Why a zip will not work, in words that help.
+foreach ($case in @(
+    @(@{ 'loader/version.dll' = 'x'; 'README.txt' = 'x' }, 'a mod loader', '*mod loader, not a mod*'),
+    @(@{ 'read me.txt' = 'x'; 'Cool Mod v2.zip' = 'x' }, 'a zip in a zip', '*Cool Mod v2.zip*Unzip this one first*'),
+    @(@{ 'setup.exe' = 'x' }, 'only a program', '*only a program*'),
+    @(@{ 'cool-main/src/main.cpp' = 'x'; 'cool-main/README.md' = 'x' }, 'source code', '*source code*Releases*'),
+    @(@{ 'a/world.save' = 'x' }, 'a saved game', '*saved game*'),
+    @(@{ 'x/other.dll' = 'x' }, 'a strange dll', '*another game*'),
+    @(@{ 'x/x.mesh' = 'x' }, 'half a machine', '*mod.toml is missing*'),
+    @(@{ 'a.png' = 'x'; 'b.txt' = 'x' }, 'pictures', '*only pictures and text*'))) {
+    Zip $case[0]
+    Check "it says when it is $($case[1])" ((Add) -like "refused:$($case[2])")
+}
+foreach ($case in @(@('Rar!..', '*.rar file*7-Zip*'), @("7z$([char]0xBC)$([char]0xAF)", '*.7z file*'), @('MZ..', '*program, not a zip*'), @("`r`n<!DOCTYPE html><html>", '*web page*sign in*'), @('PK....', '*half downloaded*'), @('', '*empty*'))) {
+    [IO.File]::WriteAllBytes($zip, [Text.Encoding]::GetEncoding(28591).GetBytes($case[0]))
+    Check "it says so for a file like $($case[1])" ((Add) -like "refused:$($case[1])")
+}
+function Trouble { Run $app "--zip-trouble `"$zip`" 8bc760ee0dcf `"$answer`"" | Out-Null; $a = @(Get-Content $answer); $a | ForEach-Object { Write-Host "    $_" }; return $a }
+Zip @{ 'm/mod.toml' = "name = `"M`"`nloader = `"9.1`"`ngame = [`"d92831bb5c11`"]`nneeds = [`"m.dll`"]" }
+$t = @(Trouble)
+Check 'three reasons why another mod will not work' ($t.Count -eq 3 -and $t[0] -like 'M is for another version of the game*' -and $t[1] -like 'M needs version 9.1*' -and $t[2] -like 'M is missing its file m.dll*')
+Zip @{ 'm/mod.toml' = "name = `"M`"`nloader = `"4.1.2`"`ngame = [`"d92831bb5c11`", `"8bc760ee0dcf`"]`nneeds = [`"m.dll`"]"; 'm/m.dll' = 'x' }
+Check 'and none for one that is fine' (@(Trouble).Count -eq 0)
 Set-Content $zip 'this is not a zip'
 Check 'so is a file that is not a zip' ((Add) -like 'refused:*not a zip*')
 $held = [IO.File]::Open("$game\mods\test-mod\test-mod.dll", 'Open', 'Read', 'Read')
@@ -589,6 +612,9 @@ New-Item $runs -ItemType Directory -Force | Out-Null
 Set-Content "$runs\run.1.log" "mod: loaded 'bigone' 1 from here`nmain menu: mod 'bigone' switched off"
 Check 'a machine that is off in the game is pointed out' (@((ListMods) -like 'bigone_machine|*MODS page').Count -eq 1 -and @((Health) -like 'problem|bigone, the machine is switched off in the game*').Count -eq 1)
 Add-Content "$runs\run.1.log" "main menu: mod 'bigone' switched on"
+Set-Content "$runs\run.1.log" "mod: refused C:\x\84/mods\bigone: big.toml: unknown key 'brake': an item reads name, [scripts], [tune]$(', [model]' * 300)"
+Check 'one the game refuses is explained in its own words' (@((ListMods) -like 'bigone_machine|*refused it*').Count -eq 1 -and @((Health) -like "problem|The game would not load bigone*unknown key 'brake'. It is probably made for a newer version*").Count -eq 1)
+Set-Content "$runs\run.1.log" "mod: 'bigone' switched off"
 Check 'and no longer once it is on' (@((ListMods) -like 'bigone_machine|*On, through*').Count -eq 1 -and @((Health) -like '*switched off in the game*').Count -eq 0)
 Remove-Item $runs -Recurse
 Expand-Archive $zip "$game\mods\Big-1.0"

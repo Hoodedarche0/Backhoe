@@ -50,7 +50,7 @@ public static class ModZip
     {
         if (!File.Exists(zip)) throw new ModZipException("That is not a file. Drop the mod's .zip file.");
         try { return ZipFile.OpenRead(zip); }
-        catch (InvalidDataException) { throw new ModZipException("This is not a zip file, or it is damaged. Download it again."); }
+        catch (InvalidDataException) { throw new ModZipException(ZipHelp.NotAZip(zip)); }
     }
 
     static string PathOf(ZipArchiveEntry e) { return e.FullName.Replace('\\', '/'); }
@@ -92,7 +92,13 @@ public static class ModZip
         if (files.Any(f => Path.GetFileName(PathOf(f)).Equals("mod.toml", StringComparison.OrdinalIgnoreCase)))
             throw new OtherModException("This is a mod for the game's own Mods page or for another mod loader.");
         if (otherLoader) throw new OtherModException("This mod was made for another mod loader.");
-        throw new ModZipException("There is no Backhoe mod in this zip.");
+        throw new ModZipException(ZipHelp.NoMod(files.Select(f => PathOf(f)).ToList()));
+    }
+
+    // What will keep a mod for the other loader from working. Empty if nothing is known.
+    public static List<string> Trouble(string zip, string build)
+    {
+        using (ZipArchive z = Open(zip)) return ZipHelp.Trouble(z, build, Lines);
     }
 
     // The other loader reads zips as they are. Its own checks apply when it does.

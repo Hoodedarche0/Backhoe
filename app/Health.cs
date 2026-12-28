@@ -50,6 +50,7 @@ public static class Health
         {
             ModInfo mod = m;
             if (m.Misplaced && m.Guest && m.Works) Bad(list, m.Name + " is not where the game looks for it.", "It is a machine for the game itself. Backhoe can put it in the right place.", "Fix it", delegate { store.PlaceMachine(mod); });
+            if (m.Refused != null) Bad(list, "The game would not load " + m.Name + ".", m.Refused, "Turn it off", delegate { store.Switch(mod, false); });
             if (m.OffInGame) Bad(list, m.Name + " is switched off in the game.", "Dirt Town has its own switch for machines. In its main menu, open MODS, switch it on there, then start the game again.", null, null);
             if (m.Guest) continue;                       // the other loader keeps its own log
             if (m.Folder.StartsWith("_")) continue;      // turned off on purpose

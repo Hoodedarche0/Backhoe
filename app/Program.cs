@@ -152,6 +152,7 @@ static class Program
         }
         // What Refresh would say, compared with the last time this ran with the same file.
         if (args[0] == "--other-loader" && args.Length == 2) { Guest g = new ModStore().Guest; if (args[1].StartsWith("menu-")) g.Set(Guest.Menu, args[1] == "menu-on"); else if (args[1].StartsWith("luau-")) g.Set(Guest.Luau, args[1] == "luau-on"); else if (args[1] == "on") g.TurnOn(); else g.TurnOff(); return 0; }
+        if (args[0] == "--zip-trouble" && args.Length == 4) { File.WriteAllLines(args[3], ModZip.Trouble(args[1], args[2])); return 0; }
         if (args[0] == "--add-other" && args.Length == 2) { ModZip.AddOther(args[1], new ModStore().ModsFolder); return 0; }
         if (args[0] == "--repair") { new ModStore().Repair(); return 0; }
         if (args[0] == "--changes" && args.Length == 4)
