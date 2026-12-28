@@ -614,7 +614,7 @@ Check 'a machine that is off in the game is pointed out' (@((ListMods) -like 'bi
 Add-Content "$runs\run.1.log" "main menu: mod 'bigone' switched on"
 Set-Content "$runs\run.1.log" "mod: refused C:\x\84/mods\bigone: big.toml: unknown key 'brake': an item reads name, [scripts], [tune]$(', [model]' * 300)"
 Check 'one the game refuses is explained in its own words' (@((ListMods) -like 'bigone_machine|*refused it*').Count -eq 1 -and @((Health) -like "problem|The game would not load bigone*unknown key 'brake'. It is probably made for a newer version*").Count -eq 1)
-Set-Content "$runs\run.1.log" "mod: 'bigone' switched off"
+Set-Content "$runs\run.1.log" "mod: 'bigone' switched off`nmain menu: mod 'bigone' switched on"
 Check 'and no longer once it is on' (@((ListMods) -like 'bigone_machine|*On, through*').Count -eq 1 -and @((Health) -like '*switched off in the game*').Count -eq 0)
 Remove-Item $runs -Recurse
 Expand-Archive $zip "$game\mods\Big-1.0"

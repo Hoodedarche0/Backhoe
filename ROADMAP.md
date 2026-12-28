@@ -66,8 +66,7 @@
 
 - [ ] Our own F10 machine menu, as a separate mod. Waits for the terms its two authors agree to
 - [ ] **Get mods**, first: a page that lists mods, a line about each, their version, and an Add button, with a search box. Starts with our three
-- [ ] **Say why a zip will not work**, before it is added (asked for on December 28 2026): made for another version of the game, needs a newer loader, needs another mod, holds only a picture or source code, a zip inside a zip, .rar and .7z, damaged, or refused by the game. In plain words, with what to do
-  - Also read the reason the game itself gives in its log, such as "unknown key 'brake'", and show it on the mod
+- [x] **Say why a zip will not work**, before it is added, and why the game refused a machine (asked for on December 28 2026)
 - [ ] **Clash warnings:** say when two mods are known not to work together
 - [ ] **Share the other loader's mods too:** name them in the crew code, with a link to each page. Never the files
 - [ ] **Turn all mods on or off**
