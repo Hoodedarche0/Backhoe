@@ -492,6 +492,27 @@ $notes = Get-Content $answer -Raw
 Write-Host "    $notes"
 Check 'the notes cover every version in between, newest first' ($notes -ceq "Version 0.10.0`r`n`r`ntenth`r`n`r`nVersion 0.3.0`r`n`r`n- Third: see this x`r`n`r`nVersion 0.2.0`r`n`r`nsecond")
 
+# ---- Refresh
+$seen = Join-Path $env:TEMP 'seen.txt'
+function Refresh($what) { Run $app "--changes $what `"$seen`" `"$answer`"" | Out-Null; $a = Get-Content $answer -Raw; Write-Host "    $a"; return $a }
+Refresh 'mods' | Out-Null
+Check 'refresh says when no mod changed' ((Refresh 'mods') -eq 'Nothing has changed.')
+Copy-Item "$game\mods\test-mod" "$game\mods\extra" -Recurse
+Rename-Item "$game\mods\extra\test-mod.dll" 'extra.dll'
+Check 'it names a new mod' ((Refresh 'mods') -like 'New: *')
+Remove-Item "$game\mods\extra" -Recurse -Force
+Check 'and one that is gone' ((Refresh 'mods') -like 'Gone: *')
+Set-Content "$game\mods\test-mod\config.ini" "[settings]`r`nlimit = 6"
+Check 'and one with another setting' ((Refresh 'mods') -eq 'Changed: Test Mod.')
+Set-Content "$game\mods\test-mod\config.ini" "[settings]`r`nlimit = 7"
+Remove-Item $seen
+Refresh 'saves' | Out-Null
+Run $app '--backup' | Out-Null
+Check 'refresh sees a new backup' ((Refresh 'saves') -eq '1 new backup. The newest has your latest saves.')
+Set-Content "$live\owned.toml" 'dozer = 12345'
+Check 'and saves that are newer than it' ((Refresh 'saves') -eq 'No change in your backups. Your saves are newer than all of them.')
+Remove-Item $seen
+
 # ---- The list for people, and mods for other loaders
 New-Item "$game\mods\roadroller" -ItemType Directory | Out-Null
 Copy-Item "$env:WINDIR\System32\version.dll" "$game\mods\roadroller\roadroller.dll"
@@ -617,7 +638,7 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
+foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'refresh', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"

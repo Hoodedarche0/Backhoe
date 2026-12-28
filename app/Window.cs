@@ -24,7 +24,7 @@ class MainWindow : Form
     readonly Lamp status = new Lamp(), modStatus = new Lamp();
     readonly Notes backups, installed;
     readonly ListBox list, modList;
-    readonly JobButton backUp, restore, delete, openMods, addMod, preset, crew, health, remove, showMe, play, updateMods, update, updateSwitch;
+    readonly JobButton backUp, restore, delete, openMods, addMod, preset, crew, health, remove, refreshSaves, refreshMods, showMe, play, updateMods, update, updateSwitch;
     readonly Label versionLine;
     Release newer;
     readonly Timer watch = new Timer(), roll = new Timer();
@@ -96,6 +96,9 @@ class MainWindow : Form
         list.DrawItem += DrawBackup;
         list.SelectedIndexChanged += delegate { UpdateState(); };
         list.KeyDown += async delegate(object o, KeyEventArgs e) { if (e.KeyCode == Keys.Delete && delete.Enabled) await DeleteSelected(); };
+        refreshSaves = new JobButton("Re&fresh", Look.Dark) { Bounds = Ui.R(522, 2, 100, 32) };
+        refreshSaves.Click += async delegate { await RefreshSaves(); };
+        backups.Controls.Add(refreshSaves);
         savesPage.Controls.AddRange(new Control[] { status, backUp, backups, restore, open, delete });
 
         // ---- mods
@@ -110,7 +113,7 @@ class MainWindow : Form
         showMe = new JobButton("Show me", Look.Yellow) { Bounds = Ui.R(526, 0, 130, 42), Visible = false };
         modStatus.Bounds = Ui.R(24, 0, 632, 40);
         addMod.Click += async delegate { await PickMods(); };
-        updateMods = new JobButton("", Look.Yellow) { Bounds = Ui.R(432, 2, 190, 32), Visible = false };
+        updateMods = new JobButton("", Look.Yellow) { Bounds = Ui.R(340, 2, 174, 32), Visible = false };
         updateMods.Click += async delegate { await UpdateMods(newerMods.ToList(), "Update"); };
         remove = new JobButton("&Remove the selected mod", Look.Quiet) { Bounds = Ui.R(240, 408, 200, 32), TextAlign = ContentAlignment.MiddleCenter };
         remove.Click += async delegate { await RemoveSelected(); };
@@ -153,6 +156,9 @@ class MainWindow : Form
         };
         modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, preset, crew, openMods, remove, health });
         installed.Controls.Add(updateMods);
+        refreshMods = new JobButton("Re&fresh", Look.Dark) { Bounds = Ui.R(522, 2, 100, 32) };
+        refreshMods.Click += async delegate { await RefreshMods(); };
+        installed.Controls.Add(refreshMods);
 
         savesPage.Bounds = modsPage.Bounds = Ui.R(0, 188, W, 446);
         // ---- updates
@@ -164,7 +170,7 @@ class MainWindow : Form
         ShowVersion(fixedScale ? "It is the newest." : "");
         if (!fixedScale) Shown += async delegate
         {
-            try { gameBuild = await Task.Run(() => mods.GameFound ? mods.GameBuild() : null); ReloadMods(); }
+            try { gameBuild = await Task.Run(() => mods.GameFound ? mods.GameBuild() : null); ReloadMods(true); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         };
@@ -184,7 +190,7 @@ class MainWindow : Form
         roll.Interval = 30;
         roll.Tick += delegate { wheelAt = wheelAt > W + 20 ? -20 : wheelAt + 5; Invalidate(Tracks); };
         // Look again whenever the person comes back, for example after adding a mod in Explorer.
-        Activated += delegate { ReloadMods(); };
+        Activated += delegate { ReloadMods(true); if (!busy) Reload(Selected, true); };
         ShowPage();
         Reload(null);
         ReloadMods();
@@ -199,6 +205,7 @@ class MainWindow : Form
             newerMods.Add(new ModUpdate { Folder = "test-mod", Name = "Test Mod", Release = new Release { Version = new Version(2, 0, 0) } });
             ReloadMods();
         }
+        if (how == "refresh") { modsTab.Checked = true; Tell("New: Big Crew. Changed: More Dynamite."); }
         if (how == "starting") { starting = DateTime.UtcNow; UpdateState(); }
         if (how == "update") { newer = new Release { Version = new Version(1, 0, 0) }; ShowVersion(""); }
         if (how == "busy") { busy = true; note = "Backing up your saves..."; wheelAt = 120; UpdateState(); Refresh(); }
@@ -234,7 +241,7 @@ class MainWindow : Form
         List<ModUpdate> found = await Task.Run(() => ModUpdates.Check(now, null));
         if (IsDisposed) return;
         newerMods = found;
-        ReloadMods();
+        ReloadMods(true);
     }
 
     async Task UpdateMods(List<ModUpdate> list, string verb)
@@ -302,9 +309,10 @@ class MainWindow : Form
 
     void ShowPage()
     {
+        said = null;
         savesPage.Visible = savesTab.Checked;
         modsPage.Visible = !savesTab.Checked;
-        if (modsPage.Visible) ReloadMods();
+        if (modsPage.Visible) ReloadMods(true);
     }
 
     Rectangle Tracks { get { return Ui.R(0, 126, W, 58); } }
@@ -317,6 +325,54 @@ class MainWindow : Form
         Ui.Text(e.Graphics, "Backhoe", Ui.TitleFont, Ui.R(24, 14, 380, 50), Color.FromArgb(52, 34, 20), flags);
         Ui.Text(e.Graphics, "Mod manager for Dirt Town", Ui.SubTitle, Ui.R(27, 60, 300, 24), Color.FromArgb(52, 34, 20), flags);
         if (busy) Ui.Wheel(e.Graphics, Ui.S(wheelAt), Ui.S(154), Ui.S(20), wheelAt * 57.3f / 20, true);
+    }
+
+    // ---- looking again --------------------------------------------------------
+    // The lists also look again by themselves. The buttons say what is different since the last time, and
+    // ask GitHub about updates too. F5 does the same.
+    Snapshot seenMods, seenBackups;
+    string said;
+    DateTime saidUntil, asked = DateTime.UtcNow;
+    bool looking;
+
+    string Selected { get { int i = list.SelectedIndex; return i >= 0 && i < items.Count ? items[i].Path : null; } }
+
+    void Tell(string text)
+    {
+        said = text;
+        saidUntil = DateTime.UtcNow.AddSeconds(10);
+        UpdateState();
+    }
+
+    async Task RefreshSaves()
+    {
+        if (busy) return;
+        Snapshot before = seenBackups;
+        bool? same = null;
+        if (!await Work("Looking at your saves...", delegate { same = store.BackedUp(); })) return;
+        note = null;
+        Reload(Selected);
+        Tell(Changes.InBackups(before, seenBackups, same));
+    }
+
+    async Task RefreshMods()
+    {
+        if (busy || looking) return;
+        Snapshot before = seenMods;
+        ReloadMods();
+        Tell(Changes.InMods(before, seenMods));
+        // GitHub allows only so many questions an hour.
+        if (!Updater.Enabled || (DateTime.UtcNow - asked).TotalSeconds < 60) return;
+        asked = DateTime.UtcNow;
+        looking = true;
+        try { await LookForUpdate(); } finally { looking = false; }
+    }
+
+    protected override bool ProcessCmdKey(ref Message m, Keys key)
+    {
+        if (key != Keys.F5) return base.ProcessCmdKey(ref m, key);
+        if (modsPage.Visible) refreshMods.PerformClick(); else refreshSaves.PerformClick();
+        return true;
     }
 
     // ---- playing --------------------------------------------------------------
@@ -398,10 +454,13 @@ class MainWindow : Form
     }
 
     // ---- what is on screen --------------------------------------------------
-    void Reload(string select)
+    // onlyLooking: the person did not do this here, so Refresh still has it to tell.
+    void Reload(string select, bool onlyLooking = false)
     {
         try { items = store.List(); }
         catch (Exception e) { items = new List<Backup>(); note = "Your backups could not be read: " + e.Message; }
+        Snapshot now = Changes.Of(items);
+        if (!onlyLooking || seenBackups == null) seenBackups = now;
         list.BeginUpdate();
         list.Items.Clear();
         foreach (Backup b in items) list.Items.Add(When(b.When) + ", " + Details(b));
@@ -430,13 +489,17 @@ class MainWindow : Form
         delete.Enabled = !busy && list.SelectedIndex >= 0;    // safe while the game runs: it never reads backups
         list.Enabled = !busy;
         update.Enabled = updateSwitch.Enabled = !busy;
-        status.Show(busy ? note : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : soon ? "Steam is starting Dirt Town..." : note ?? "Ready. Dirt Town is closed.", gameRunning && !busy);
+        refreshSaves.Enabled = !busy;
+        refreshMods.Enabled = !busy && mods.GameFound;
+        if (DateTime.UtcNow > saidUntil) said = null;
+        status.Show(busy ? note : said != null && savesPage.Visible ? said : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : soon ? "Steam is starting Dirt Town..." : note ?? "Ready. Dirt Town is closed.", gameRunning && !busy && !(said != null && savesPage.Visible));
         bool wait = (gameRunning || soon) && !loaderWarn;
         addMod.Enabled = updateMods.Enabled = ready && mods.GameFound;
         remove.Enabled = ready && modList.SelectedIndex >= 0;
         showMe.Visible = loaderWarn && !busy;
         modStatus.Width = Ui.S(showMe.Visible ? 494 : 632);
-        modStatus.Show(busy ? note : wait ? soon ? "Steam is starting Dirt Town..." : "Dirt Town is running. Changes here count the next time it starts." : loaderNote, wait || loaderWarn);
+        bool say = said != null && modsPage.Visible;
+        modStatus.Show(busy ? note : say ? said : wait ? soon ? "Steam is starting Dirt Town..." : "Dirt Town is running. Changes here count the next time it starts." : loaderNote, !say && (wait || loaderWarn));
     }
 
     void DrawBackup(object sender, DrawItemEventArgs e)
@@ -620,7 +683,7 @@ class MainWindow : Form
         g.SmoothingMode = SmoothingMode.Default;
     }
 
-    void ReloadMods()
+    void ReloadMods(bool onlyLooking = false)
     {
         string problem = null, version = null;
         var found = new List<ModInfo>();
@@ -636,6 +699,7 @@ class MainWindow : Form
             }
         }
         catch (Exception e) { problem = "The mods folder could not be read: " + e.Message; }
+        if (!onlyLooking || seenMods == null) seenMods = Changes.Of(mods, found);
         int on = found.Count(m => m.Works);
         loaderNote = problem ?? "Loader " + version + " is installed. " + (found.Count == 0 ? "No mods yet." : on + " of " + found.Count + (found.Count == 1 ? " mod is on." : " mods are on."));
         loaderWarn = problem != null;

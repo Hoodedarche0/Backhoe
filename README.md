@@ -58,6 +58,8 @@ Click **Settings** on a mod to change how it works, such as the number of charge
 
 **Presets** saves the mods that are on, with their settings, under a name, so you can switch between a solo set and a crew set. Using a preset never installs or removes a mod.
 
+**Refresh**, or F5, looks again and tells you what changed. On the Mods tab it also checks for updates. On the Saves tab it also says whether your saves are newer than your last backup.
+
 **Remove the selected mod** sends a mod and its settings to the Recycle Bin. It asks first.
 
 ### If the game crashes while starting

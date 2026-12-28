@@ -1,7 +1,7 @@
 // The Backhoe window. Saves tab: back up, restore, delete. Mods tab: what is installed.
 //
 // For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --list-mods <file.txt> | --mod-on <folder> | --mod-off <folder>
-//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew | settings | presets | news] [scale]
+//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew | settings | presets | news | refresh] [scale]
 //                         --settings <folder> <answer.txt> | --set <folder> <key> <value> <answer.txt> | --play | --mod-list <file.txt> | --read-mod-release <file.json> <folder> <version> <owner/repo> <answer.txt> | --update-mods <answer.txt> [folder to get]
 //                         --add-mod <file.zip> <answer.txt> | --crew-code <file.txt> | --compare-code <code.txt> <answer.txt> | --match-code <code.txt> | --health <answer.txt> [fix]
 //                         --update | --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
@@ -148,6 +148,21 @@ static class Program
             List<CrewMod> crew = CrewCode.Read(File.ReadAllText(args[1]));
             if (crew == null) return 1;
             File.WriteAllLines(args[2], CrewCode.Compare(crew, mods.List(), mods.Settings).Select(l => (l.Good ? "ok|" : "different|") + l.What + "|" + l.Why));
+            return 0;
+        }
+        // What Refresh would say, compared with the last time this ran with the same file.
+        if (args[0] == "--changes" && args.Length == 4)
+        {
+            Func<string, Snapshot> read = file =>
+            {
+                var s = new Snapshot();
+                if (File.Exists(file)) foreach (string l in File.ReadAllLines(file)) { string[] p = l.Split('\t'); s[p[0]] = new KeyValuePair<string, string>(p[1], p[2]); }
+                return s;
+            };
+            var mods = new ModStore();
+            Snapshot now = args[1] == "mods" ? Changes.Of(mods, mods.List()) : Changes.Of(store.List()), old = read(args[2]);
+            File.WriteAllText(args[3], args[1] == "mods" ? Changes.InMods(old, now) : Changes.InBackups(old, now, store.BackedUp()));
+            File.WriteAllLines(args[2], now.Select(n => n.Key + "\t" + n.Value.Key + "\t" + n.Value.Value));
             return 0;
         }
         if (args[0] == "--before-play" && args.Length == 2)

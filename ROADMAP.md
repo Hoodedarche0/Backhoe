@@ -49,6 +49,7 @@
 
 ## Next: 0.16.0
 
+- [x] **Refresh** on the Mods and Saves tabs, which says what changed
 - [ ] **Get mods:** a page in the app that lists our mods, a line about each, and an Add button
 - [ ] **Report a problem:** one button that makes a zip with the loader log, the mod list and the game version. No names and no Steam IDs
 - [ ] **Play with a preset:** pick one beside the Play button

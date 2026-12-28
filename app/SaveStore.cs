@@ -92,6 +92,13 @@ public class SaveStore
         return made;
     }
 
+    // Whether the newest backup has the saves as they are now. Null if there is nothing to compare.
+    public bool? BackedUp()
+    {
+        Backup last = HasSaves ? List().FirstOrDefault() : null;
+        return last == null ? (bool?)null : Same(live, last.Path);
+    }
+
     // A copy keeps the date of the file it was made from.
     static bool Same(string a, string b)
     {
