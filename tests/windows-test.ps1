@@ -492,6 +492,24 @@ $notes = Get-Content $answer -Raw
 Write-Host "    $notes"
 Check 'the notes cover every version in between, newest first' ($notes -ceq "Version 0.10.0`r`n`r`ntenth`r`n`r`nVersion 0.3.0`r`n`r`n- Third: see this x`r`n`r`nVersion 0.2.0`r`n`r`nsecond")
 
+# ---- Putting the loader back
+Remove-Item "$game\version.dll"
+Check 'without the loader the mods do nothing' ((Play) -eq 4)
+Check 'the health check offers to put it back' (@((Health) -like 'problem|The loader is missing*Put Backhoe back').Count -eq 1)
+Check 'and it can' ((Run $app '--repair') -eq 0 -and (Play) -eq 7 -and (Get-FileHash "$game\version.dll").Hash -eq (Get-FileHash "$root\dist\version.dll").Hash)
+$kept = [IO.File]::ReadAllBytes("$game\version.dll.before-mod-loader")
+Set-Content "$game\version.dll" 'pretend this is a third mod loader'
+Check 'it notices another loader' (@((Health) -like 'problem|Another mod loader*Put Backhoe back').Count -eq 1)
+Check 'sets that one aside, and works again' ((Run $app '--repair') -eq 0 -and (Get-Content "$game\version.dll.before-mod-loader") -like '*third*' -and (Play) -eq 7 -and -not (Test-Path "$game\version.dll.new"))
+[IO.File]::WriteAllBytes("$game\version.dll.before-mod-loader", $kept)
+Set-Content "$game\mods\test-mod\config.ini" "[settings]`r`nlimit = 4"
+$playing = Start-Process "$game\dirttown.exe" -PassThru
+Start-Sleep 1
+Check 'not while the game runs' ((Run $app '--repair') -eq 1)
+$playing.WaitForExit()
+Set-Content "$game\mods\test-mod\config.ini" "[settings]`r`nlimit = 7"
+Check 'and that broke nothing' ((Play) -eq 7)
+
 # ---- Refresh
 $seen = Join-Path $env:TEMP 'seen.txt'
 function Refresh($what) { Run $app "--changes $what `"$seen`" `"$answer`"" | Out-Null; $a = Get-Content $answer -Raw; Write-Host "    $a"; return $a }
@@ -638,7 +656,7 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'refresh', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
+foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'refresh', 'no-loader', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"

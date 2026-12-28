@@ -27,9 +27,9 @@ public static class Health
         Good(list, "Dirt Town was found.", "");
 
         string loader = store.LoaderVersion();
-        if (loader == null) Bad(list, "The loader is missing, so no mods will run.", "Run BackhoeSetup.exe again. If it keeps going missing, see whether your antivirus removed version.dll.", "Get the setup", openSetupPage);
-        else if (loader == "") Bad(list, "Another mod loader is in the game folder.", "Only one can be there. Run BackhoeSetup.exe to use Backhoe. It keeps the other one safe.", "Get the setup", openSetupPage);
-        else if (loader != app.ToString()) Bad(list, "The loader is " + loader + ", but this app is " + app + ".", "Run BackhoeSetup.exe again so they match.", "Get the setup", openSetupPage);
+        if (loader == null) Bad(list, "The loader is missing, so no mods will run.", "Your mods and settings are still here. If it keeps going missing, see whether your antivirus removed version.dll.", "Put Backhoe back", store.Repair);
+        else if (loader == "") Bad(list, "Another mod loader is in the game folder.", "It took Backhoe's place, so your Backhoe mods do nothing. Only one can be there. The other one is set aside, not deleted.", "Put Backhoe back", store.Repair);
+        else if (loader != app.ToString()) Bad(list, "The loader is " + loader + ", but this app is " + app + ".", "They should match.", "Put the right one in", store.Repair);
         else Good(list, "Loader " + loader + " is installed.", "");
 
         if (build == "") Bad(list, "This version of the game is not recognised.", "Mods will stay off, and the game plays as normal. Look for a Backhoe update.", null, null);

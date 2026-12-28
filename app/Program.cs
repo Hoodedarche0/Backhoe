@@ -1,7 +1,7 @@
 // The Backhoe window. Saves tab: back up, restore, delete. Mods tab: what is installed.
 //
 // For tests and scripts:  --backup | --restore <backup name> | --delete <backup name> | --list-mods <file.txt> | --mod-on <folder> | --mod-off <folder>
-//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew | settings | presets | news | refresh] [scale]
+//                         --screenshot <file.png> [mods | mod-updates | busy | starting | update | health | crew | settings | presets | news | refresh | no-loader] [scale]
 //                         --settings <folder> <answer.txt> | --set <folder> <key> <value> <answer.txt> | --play | --mod-list <file.txt> | --read-mod-release <file.json> <folder> <version> <owner/repo> <answer.txt> | --update-mods <answer.txt> [folder to get]
 //                         --add-mod <file.zip> <answer.txt> | --crew-code <file.txt> | --compare-code <code.txt> <answer.txt> | --match-code <code.txt> | --health <answer.txt> [fix]
 //                         --update | --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
@@ -22,7 +22,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Backhoe Mod Manager")]
 [assembly: AssemblyProduct("Backhoe Mod Manager")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.15.0.0")]
+[assembly: AssemblyVersion("0.16.0.0")]
 
 static class Program
 {
@@ -151,6 +151,7 @@ static class Program
             return 0;
         }
         // What Refresh would say, compared with the last time this ran with the same file.
+        if (args[0] == "--repair") { new ModStore().Repair(); return 0; }
         if (args[0] == "--changes" && args.Length == 4)
         {
             Func<string, Snapshot> read = file =>

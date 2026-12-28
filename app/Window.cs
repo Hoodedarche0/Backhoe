@@ -33,7 +33,7 @@ class MainWindow : Form
     bool busy, gameRunning;
     DateTime starting = DateTime.MinValue;     // Steam was asked to start the game, and it is not up yet
     string note, loaderNote = "";
-    bool loaderWarn;
+    bool loaderWarn, loaderGone;
     float wheelAt = -20;
     string gameBuild;      // null until it has been looked up
     List<ModUpdate> newerMods = new List<ModUpdate>();
@@ -129,7 +129,7 @@ class MainWindow : Form
             ReloadMods();
         };
         health.Click += delegate { ShowHealth(); };
-        showMe.Click += delegate { ShowHealth(); };
+        showMe.Click += async delegate { if (loaderGone) await Repair(); else ShowHealth(); };
         // A zip can be dropped anywhere on the window.
         AllowDrop = true;
         DragEnter += delegate(object o, DragEventArgs e) { e.Effect = !busy && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; };
@@ -205,6 +205,7 @@ class MainWindow : Form
             newerMods.Add(new ModUpdate { Folder = "test-mod", Name = "Test Mod", Release = new Release { Version = new Version(2, 0, 0) } });
             ReloadMods();
         }
+        if (how == "no-loader") { modsTab.Checked = true; loaderNote = "Another mod loader took Backhoe's place."; loaderWarn = loaderGone = true; UpdateState(); }
         if (how == "refresh") { modsTab.Checked = true; Tell("New: Big Crew. Changed: More Dynamite."); }
         if (how == "starting") { starting = DateTime.UtcNow; UpdateState(); }
         if (how == "update") { newer = new Release { Version = new Version(1, 0, 0) }; ShowVersion(""); }
@@ -379,6 +380,15 @@ class MainWindow : Form
     async Task Play()
     {
         if (busy || !mods.GameFound) return;
+        // Without the loader the game runs, but the mods do nothing, and nothing in the game says so.
+        ReloadMods(true);
+        if (loaderGone && modItems.Any(m => m.Works))
+        {
+            DialogResult answer = MessageBox.Show(this, loaderNote + "\n\nYour Backhoe mods will do nothing.\n\nPut Backhoe back before playing?" + (mods.LoaderVersion() == "" ? " The other loader is set aside, not deleted. Mods that need it will stop working." : ""),
+                Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+            if (answer == DialogResult.Cancel || (answer == DialogResult.Yes && !await Work("Putting Backhoe back...", mods.Repair))) return;
+            ReloadMods(true);
+        }
         string failed = null, warning = null;
         bool ok = await Work("Backing up your saves...", delegate
         {
@@ -394,6 +404,15 @@ class MainWindow : Form
         if (problem != null) { Say(problem, MessageBoxIcon.Warning); return; }
         starting = DateTime.UtcNow;
         UpdateState();
+    }
+
+    async Task Repair()
+    {
+        if (busy) return;
+        if (mods.LoaderVersion() == "" && MessageBox.Show(this, "Put Backhoe back?\n\nThe other loader is set aside, not deleted. Mods that need it will stop working.", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        bool ok = await Work("Putting Backhoe back...", mods.Repair);
+        ReloadMods(true);
+        if (ok) Tell("Backhoe is back. Your mods will run the next time you play.");
     }
 
     // ---- the buttons --------------------------------------------------------
@@ -497,6 +516,8 @@ class MainWindow : Form
         addMod.Enabled = updateMods.Enabled = ready && mods.GameFound;
         remove.Enabled = ready && modList.SelectedIndex >= 0;
         showMe.Visible = loaderWarn && !busy;
+        showMe.Text = loaderGone ? "Fix it" : "Show me";
+        showMe.Enabled = !loaderGone || ready;
         modStatus.Width = Ui.S(showMe.Visible ? 494 : 632);
         bool say = said != null && modsPage.Visible;
         modStatus.Show(busy ? note : say ? said : wait ? soon ? "Steam is starting Dirt Town..." : "Dirt Town is running. Changes here count the next time it starts." : loaderNote, !say && (wait || loaderWarn));
@@ -694,12 +715,13 @@ class MainWindow : Form
             {
                 found = mods.List();
                 version = mods.LoaderVersion();
-                if (version == null) problem = "The loader is missing, so no mods will run. Run BackhoeSetup.exe again.";
-                else if (version == "") problem = "A different mod loader is in the game folder. Run BackhoeSetup.exe again.";
+                if (version == null) problem = "The loader is missing, so no mods will run.";
+                else if (version == "") problem = "Another mod loader took Backhoe's place.";
             }
         }
         catch (Exception e) { problem = "The mods folder could not be read: " + e.Message; }
         if (!onlyLooking || seenMods == null) seenMods = Changes.Of(mods, found);
+        loaderGone = mods.GameFound && string.IsNullOrEmpty(version) && problem != null && !problem.StartsWith("The mods folder");
         int on = found.Count(m => m.Works);
         loaderNote = problem ?? "Loader " + version + " is installed. " + (found.Count == 0 ? "No mods yet." : on + " of " + found.Count + (found.Count == 1 ? " mod is on." : " mods are on."));
         loaderWarn = problem != null;

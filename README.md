@@ -111,7 +111,7 @@ Your saves and save backups are not touched. Your mods stay in the `mods` folder
 
 ## Other mod loaders
 
-Backhoe comes with its own mod loader, the small `version.dll` in the game's folder. Dirt Town can only use one, so two loaders cannot run together. If setup finds another one, it sets it aside and puts it back when you uninstall. Mods made for other loaders do not work with Backhoe.
+Backhoe comes with its own mod loader, the small `version.dll` in the game's folder. Dirt Town can only use one, so two loaders cannot run together. If setup finds another one, it sets it aside and puts it back when you uninstall. If another loader takes Backhoe's place later, or the file goes missing, your mods stop without a word in the game. Backhoe says so on the Mods tab and when you click **Play**, and one click puts it back. Mods made for other loaders do not work with Backhoe.
 
 ## If something goes wrong
 

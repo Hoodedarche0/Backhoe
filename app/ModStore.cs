@@ -174,6 +174,33 @@ public class ModStore
         catch (IOException) { return false; }
         catch (UnauthorizedAccessException) { return false; }
     }
+    // Puts the loader that came with this app into the game folder. Another loader is set aside, the way
+    // setup does it, so uninstalling puts it back.
+    public void Repair()
+    {
+        if (!GameFound) throw new IOException("The Dirt Town folder was not found. Run BackhoeSetup.exe again.");
+        if (SaveStore.GameIsRunning()) throw new IOException("Dirt Town is running. Close the game first.");
+        string dll = Path.Combine(game, "version.dll"), fresh = dll + ".new", aside = dll + ".before-mod-loader";
+        try
+        {
+            using (Stream from = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("loader.dll"))
+            using (var to = new FileStream(fresh, FileMode.Create)) from.CopyTo(to);
+            bool other = LoaderVersion() == "";
+            if (other)
+            {
+                if (File.Exists(aside)) { File.SetAttributes(aside, FileAttributes.Normal); File.Delete(aside); }
+                File.Move(dll, aside);
+            }
+            else if (File.Exists(dll)) { File.SetAttributes(dll, FileAttributes.Normal); File.Delete(dll); }
+            try { File.Move(fresh, dll); }
+            catch (Exception) { if (other && !File.Exists(dll)) File.Move(aside, dll); throw; }
+        }
+        finally { try { File.Delete(fresh); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+        // An antivirus that takes it away does so at once.
+        System.Threading.Thread.Sleep(500);
+        if (string.IsNullOrEmpty(LoaderVersion())) throw new IOException("version.dll went missing again. Your antivirus may have removed it.");
+    }
+
     // Something to know before playing, or null. Mods for another version of the game do nothing in this one.
     public string PlayWarning(string build)
     {

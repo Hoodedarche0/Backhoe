@@ -39,6 +39,11 @@
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
 
+## Done in 0.16.0
+
+- [x] One click puts the loader back when it is missing or another one took its place, and Play warns first
+- [x] **Refresh** on the Mods and Saves tabs, which says what changed
+
 ## Done in 0.15.0
 
 - [x] New name: Backhoe Mod Manager. That is how it is presented from now on. The loader is one part of it
@@ -48,17 +53,15 @@
 - [x] What is new, before updating
 - [x] A warning on Play when the game was updated and the mods were not
 
-## Next: 0.16.0
+## Next: 0.17.0, after support for the other loader's mods
 
-- [x] **Refresh** on the Mods and Saves tabs, which says what changed
-- [ ] **Put Backhoe back:** another loader's `version.dll` can take Backhoe's place, or none is left. Then our mods stop without a word in the game. Offer a one-click repair in the app, and warn on Play
 - [ ] **Get mods:** a page in the app that lists our mods, a line about each, and an Add button
 - [ ] **Report a problem:** one button that makes a zip with the loader log, the mod list and the game version. No names and no Steam IDs
 - [ ] **Play with a preset:** pick one beside the Play button
 - [ ] **Name your backups**
 - [ ] **Go back a version:** keep the last copy of each mod, in case an update misbehaves
 
-## After 0.16.0
+## After that
 
 - [ ] Notice a crew code on the clipboard, and open Share my mods with it filled in
 - [ ] Warn before playing without Big Crew if a save had more than four players. Find out first whether the save says so
