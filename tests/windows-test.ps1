@@ -545,6 +545,8 @@ Check 'and where to get them' ($l -contains '  https://github.com/Hoodedarche0/m
 Check 'but not a mod for another loader, or one that is off' (@($l -like '*roadroller*').Count -eq 0 -and @($l -like '*turned-off*').Count -eq 0)
 Check 'the health check explains the one for another loader' (@((Health) -like 'problem|roadroller was made for another mod loader*Turn that on').Count -eq 1)
 Remove-Item "$game\mods\roadroller" -Recurse
+# A copy of the test mod, so the two would want the same place in the game. Out of the way for now.
+Move-Item "$game\mods\more-dynamite" "$env:TEMP\more-dynamite aside"
 if (Test-Path "$game\mods\nested") { Remove-Item "$game\mods\nested" -Recurse }
 
 # ---- The other loader as a part of Backhoe. This downloads the real one.
@@ -594,6 +596,7 @@ Health 'fix' | Out-Null
 Check 'and gets the right one' ((Get-Item "$guest\dtml.dll").Length -gt 1000000 -and (Play) -eq 7)
 Check 'it can be turned off' ((Run $app '--other-loader off') -eq 0 -and (Play) -eq 7 -and @((Log) -like 'The other loader is turned off.').Count -eq 1)
 Remove-Item "$game\mods\their-mod" -Recurse
+Move-Item "$env:TEMP\more-dynamite aside" "$game\mods\more-dynamite"
 New-Item "$game\mods\nested\nested" -ItemType Directory | Out-Null
 Set-Content "$game\mods\nested\nested\nested.dll" 'x'
 
