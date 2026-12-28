@@ -1,0 +1,12 @@
+{
+  "about": "The list behind Get mods in Backhoe. Backhoe only installs mods it knows by itself. For the others it opens their page.",
+  "mods": [
+    { "id": "big-crew", "name": "Big Crew", "by": "StressfulGengar", "about": "Host co-op for up to 8 players instead of 4.", "page": "https://github.com/Hoodedarche0/big-crew" },
+    { "id": "more-dynamite", "name": "More Dynamite", "by": "StressfulGengar", "about": "Load more than 3 charges at once. You pick how many, up to 99.", "page": "https://github.com/Hoodedarche0/more-dynamite" },
+    { "id": "drill-depth", "name": "Drill Depth", "by": "StressfulGengar", "about": "Shows how deep the hole is while you drill.", "page": "https://github.com/Hoodedarche0/drill-depth" },
+    { "id": "roadzilla", "name": "ROADZILLA", "by": "SoL0moon", "about": "One machine that mills the ground and lays a finished road behind it.", "page": "https://github.com/SoL0moon/ROADZILLA", "loader": true },
+    { "id": "gravel_layer", "name": "Road Layer RL-560", "by": "Barsou", "about": "A truck that spreads gravel or asphalt and rolls it flat.", "page": "https://www.nexusmods.com/dirttown/mods/671", "loader": true },
+    { "id": "terraforge", "name": "TerraForge TF-400", "by": "Cheebsta", "about": "A tracked machine that makes fill: dirt, gravel, sand, topsoil or asphalt. For playing alone.", "page": "https://www.nexusmods.com/dirttown/mods/769", "loader": true },
+    { "id": "korvax_tm300", "name": "TM 300 Ground Dryer", "by": "Korvax", "about": "A turbine truck that dries wet ground so it can be packed again.", "page": "https://www.nexusmods.com/dirttown/mods/783", "loader": true }
+  ]
+}

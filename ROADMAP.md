@@ -64,8 +64,10 @@
 
 ## Next: 0.18.0
 
-- [ ] Our own F10 machine menu, as a separate mod. Waits for the terms its two authors agree to
-- [ ] **Get mods**, first: a page that lists mods, a line about each, their version, and an Add button, with a search box. Starts with our three
+- [ ] **Our own F10 machine menu**, as a separate mod. veilednet (Dirt Town Mod Loader) and Strxggle (Vehicle Spawn Menu) both gave full permission to use their mods and data, on December 28 2026, and ask for credit
+  - Name both in the mod's list entry, its README, its licence notes and its release notes
+  - Public game version only at first. Stays off when the other loader's F10 menu is on
+- [x] **Get mods:** a list with a search box, read from `mods.json` in this repository, so a mod can be listed without a new Backhoe. Ours are added with one click. Others open their own page: only their authors hand out their files
 - [x] **Say why a zip will not work**, before it is added, and why the game refused a machine (asked for on December 28 2026)
 - [ ] **Clash warnings:** say when two mods are known not to work together
 - [ ] **Share the other loader's mods too:** name them in the crew code, with a link to each page. Never the files

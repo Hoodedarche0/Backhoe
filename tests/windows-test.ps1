@@ -239,6 +239,15 @@ Zip @{ 'truck/mod.toml' = 'format = 2' }
 Check 'so is a mod for the game itself' ((Add) -like "refused:*game's own Mods page*")
 Zip @{ 'notes.txt' = 'hello' }
 Check 'so is a zip with no mod' ((Add) -like 'refused:*no Backhoe mod*')
+# The list behind Get mods.
+function Mods2Get($words, $file) { Run $app "--catalog `"$answer`" `"$words`" $file" | Out-Null; $a = @(Get-Content $answer); $a | ForEach-Object { Write-Host "    $_" }; return $a }
+$all = Mods2Get ''
+Check 'the list has our mods to add, and links for the rest' (@($all -like '*|add|https://github.com/Hoodedarche0/*').Count + @($all -like '*|here|https://github.com/Hoodedarche0/*').Count -eq 3 -and @($all -like 'roadzilla|*|page|*').Count -eq 1)
+Check 'a search finds by any word' (@(Mods2Get 'truck gravel').Count -eq 1 -and @(Mods2Get 'barsou').Count -eq 1 -and @(Mods2Get 'zzz').Count -eq 0)
+$odd = Join-Path $env:TEMP 'odd.json'
+Set-Content $odd '{"mods":[{"id":"a","name":"A","page":"https://evil.example/x"},{"id":"b","name":"B","page":"javascript:alert(1)"},{"id":"c","name":"C","page":"https://github.com/x/y"},{"id":"c","name":"C2","page":"https://github.com/x/z"},5,{"name":"D"}]}'
+$o = Mods2Get '' "`"$odd`""
+Check 'strange links and copies are left out, and strangers cannot be added' ($o.Count -eq 1 -and $o[0] -like 'c|C||page|*')
 # Why a zip will not work, in words that help.
 foreach ($case in @(
     @(@{ 'loader/version.dll' = 'x'; 'README.txt' = 'x' }, 'a mod loader', '*mod loader, not a mod*'),
@@ -784,7 +793,7 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'refresh', 'no-loader', 'busy', 'starting', 'update', 'health', 'crew', 'other', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
+foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'refresh', 'no-loader', 'busy', 'starting', 'update', 'health', 'crew', 'other', 'get', 'get 1.5', 'mods 1', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"

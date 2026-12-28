@@ -1,4 +1,4 @@
-// The smaller windows: Health check, Share my mods, Presets, a mod's settings, and what is new.
+// The smaller windows: Health check, Get mods, Share my mods, Presets, a mod's settings, and what is new.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -129,6 +129,81 @@ class HealthWindow : NotesWindow
         try { i.Fix(); }
         catch (Exception e) { MessageBox.Show(this, "That did not work. Nothing was lost.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         Refill();
+    }
+}
+
+class GetWindow : NotesWindow
+{
+    readonly ModStore store;
+    readonly TextBox find;
+    readonly JobButton go, page;
+    readonly Lamp about = new Lamp();
+    List<CatalogMod> all, shown = new List<CatalogMod>();
+    List<ModInfo> here = new List<ModInfo>();
+    public string Wanted;       // the folder of a mod to fetch, once this window has closed
+
+    public GetWindow(ModStore store, List<CatalogMod> list) : base("Get mods", "Mods for Dirt Town", "Nothing found. Try another word.", 620, 600, Ui.R(20, 116, 580, 404))
+    {
+        this.store = store;
+        all = list;
+        about.Bounds = Ui.R(20, 16, 576, 40);
+        Say("Search:", Ui.R(20, 70, 70, 32));
+        find = new TextBox { Bounds = Ui.R(92, 72, 508, 30), Font = Ui.NoteHeading, BackColor = Ui.Paper, ForeColor = Ui.Ink, MaxLength = 60, AccessibleName = "Search" };
+        find.TextChanged += delegate { Refill(); };
+        go = new JobButton("", Look.Yellow) { Bounds = Ui.R(20, 532, 380, 52) };
+        page = new JobButton("Open its &page", Look.Dark) { Bounds = Ui.R(412, 532, 188, 52) };
+        go.Click += delegate { Go(); };
+        page.Click += delegate { Open(); };
+        notes.List.SelectedIndexChanged += delegate { ShowButton(); };
+        notes.List.DoubleClick += delegate { if (go.Enabled) Go(); };
+        Controls.AddRange(new Control[] { about, find, go, page });
+        AcceptButton = go;
+        try { here = store.List(); } catch (System.IO.IOException) { } catch (UnauthorizedAccessException) { }
+        Refill();
+    }
+
+    // The list from GitHub, when it is there.
+    public void Use(List<CatalogMod> list)
+    {
+        if (IsDisposed || list.Select(m => m.Id + m.About).SequenceEqual(all.Select(m => m.Id + m.About))) return;
+        all = list;
+        Refill();
+    }
+
+    CatalogMod Picked { get { int i = notes.List.SelectedIndex; return i >= 0 && i < shown.Count ? shown[i] : null; } }
+
+    void Refill()
+    {
+        CatalogMod keep = Picked;
+        shown = Catalog.Search(all, find.Text);
+        Fill(shown.Select(m => new Row { First = m.Name, Second = (m.IsHere(here) ? "You have it. " : "") + m.About + (m.By == "" ? "" : " By " + m.By + ".") + (m.Loader ? " Runs through the other loader." : ""), Good = true }), shown.Count == 0 ? -1 : Math.Max(0, keep == null ? 0 : shown.FindIndex(m => m.Id == keep.Id)));
+        ShowButton();
+    }
+
+    void ShowButton()
+    {
+        CatalogMod m = Picked;
+        bool have = m != null && m.IsHere(here);
+        page.Enabled = m != null;
+        go.Enabled = m != null && !have;
+        go.Text = m == null ? "Pick a mod" : have ? "You have it" : m.CanAdd ? "&Add " + m.Name.Replace("&", "&&") : "&Get it from its page";
+        about.Show(m == null || m.CanAdd ? "Pick a mod, then add it." : "Download its .zip there, then drop it on Backhoe.", false);
+    }
+
+    void Go()
+    {
+        CatalogMod m = Picked;
+        if (m == null) return;
+        if (!m.CanAdd) { Open(); return; }
+        Wanted = m.Id;
+        Close();
+    }
+
+    void Open()
+    {
+        if (Picked == null) return;
+        try { Process.Start(new ProcessStartInfo(Picked.Page) { UseShellExecute = true }); }
+        catch (Exception e) { MessageBox.Show(this, "The page could not be opened.\n\n" + Picked.Page + "\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 }
 

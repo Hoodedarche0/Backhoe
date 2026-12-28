@@ -24,7 +24,7 @@ class MainWindow : Form
     readonly Lamp status = new Lamp(), modStatus = new Lamp();
     readonly Notes backups, installed;
     readonly ListBox list, modList;
-    readonly JobButton backUp, restore, delete, openMods, addMod, preset, crew, health, remove, refreshSaves, refreshMods, showMe, play, updateMods, update, updateSwitch;
+    readonly JobButton backUp, restore, delete, openMods, addMod, getMods, preset, crew, health, remove, refreshSaves, refreshMods, showMe, play, updateMods, update, updateSwitch;
     readonly Label versionLine;
     Release newer;
     readonly Timer watch = new Timer(), roll = new Timer();
@@ -102,11 +102,13 @@ class MainWindow : Form
         savesPage.Controls.AddRange(new Control[] { status, backUp, backups, restore, open, delete });
 
         // ---- mods
-        installed = new Notes("Installed mods", "No mods yet. Click Add a mod, or drop a mod's zip here.", Ui.R(24, 48, 636, 290), 58);
+        installed = new Notes("Installed mods", "No mods yet. Click Get mods, or drop a mod's zip here.", Ui.R(24, 48, 636, 290), 58);
         modList = installed.List;
-        addMod = new JobButton("&Add a mod", Look.Yellow) { Bounds = Ui.R(24, 346, 203, 54) };
-        preset = new JobButton("Pr&esets", Look.Dark) { Bounds = Ui.R(238, 346, 203, 54) };
-        crew = new JobButton("&Share my mods", Look.Dark) { Bounds = Ui.R(452, 346, 204, 54) };
+        addMod = new JobButton("&Add a mod", Look.Yellow) { Bounds = Ui.R(24, 346, 150, 54) };
+        getMods = new JobButton("&Get mods", Look.Dark) { Bounds = Ui.R(185, 346, 150, 54) };
+        getMods.Click += async delegate { await GetMods(); };
+        preset = new JobButton("Pr&esets", Look.Dark) { Bounds = Ui.R(346, 346, 150, 54) };
+        crew = new JobButton("S&hare mods", Look.Dark) { Bounds = Ui.R(507, 346, 149, 54) };
         preset.Click += delegate { using (var w = new PresetWindow(new PresetStore(mods), gameRunning)) w.ShowDialog(this); ReloadMods(); };
         openMods = new JobButton("&Open the mods folder", Look.Quiet) { Bounds = Ui.R(24, 408, 200, 32) };
         health = new JobButton("&Health check", Look.Quiet) { Bounds = Ui.R(476, 408, 180, 32), TextAlign = ContentAlignment.MiddleRight };
@@ -154,7 +156,7 @@ class MainWindow : Form
             e.Handled = e.SuppressKeyPress = true;
             Flip(modList.SelectedIndex);
         };
-        modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, preset, crew, openMods, remove, health });
+        modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, getMods, preset, crew, openMods, remove, health });
         installed.Controls.Add(updateMods);
         refreshMods = new JobButton("Re&fresh", Look.Dark) { Bounds = Ui.R(522, 2, 100, 32) };
         refreshMods.Click += async delegate { await RefreshMods(); };
@@ -653,6 +655,24 @@ class MainWindow : Form
         ReloadMods();
     }
 
+    async Task GetMods()
+    {
+        string wanted;
+        using (var w = new GetWindow(mods, Catalog.BuiltIn()))
+        {
+            // Shows at once with the list in the app. The one on GitHub follows if it is different.
+            w.Shown += async delegate { List<CatalogMod> newest = await Task.Run(() => Catalog.Newest()); if (!w.IsDisposed) w.Use(newest); };
+            w.ShowDialog(this);
+            wanted = w.Wanted;
+        }
+        if (wanted == null) { ReloadMods(); return; }
+        ModUpdate get = null;
+        if (!await Work("Asking GitHub...", delegate { get = ModUpdates.Find(wanted); })) return;
+        if (get == null) { Say("GitHub has no download for this mod right now. Try again later.", MessageBoxIcon.Information); return; }
+        await UpdateMods(new List<ModUpdate> { get }, "Get");
+        ReloadMods();
+    }
+
     async Task AddOther(string zip)
     {
         Guest guest = mods.Guest;
@@ -697,6 +717,7 @@ class MainWindow : Form
             };
             return new SettingsWindow(new ModInfo { Name = "Sample mod", Version = "" }, "", sample, false);
         }
+        if (how == "get") return new GetWindow(mods, Catalog.BuiltIn());
         if (how == "other") return GuestSettings();
         if (how == "health") return new HealthWindow(() => CheckHealth(mods.List()));
         if (how == "news") return new NewsWindow("Backhoe 1.0.0 is ready. You have " + Updater.Current + ".", "This window closes, your saves are backed up, and Backhoe opens again. Your mods stay as they are.",
@@ -764,7 +785,7 @@ class MainWindow : Form
         loaderWarn = problem != null;
         HealthItem first = problem != null ? null : CheckHealth(found).FirstOrDefault(i => !i.Good);
         if (first != null) { loaderNote = first.Text; loaderWarn = true; }
-        openMods.Enabled = preset.Enabled = crew.Enabled = mods.GameFound;
+        openMods.Enabled = getMods.Enabled = preset.Enabled = crew.Enabled = mods.GameFound;
         int keep = modList.SelectedIndex, top = modList.TopIndex;
         modItems = found;
         // One that was updated or removed by hand since is no longer news.

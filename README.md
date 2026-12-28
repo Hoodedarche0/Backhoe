@@ -48,7 +48,9 @@ Copying `version.dll` in by hand does not make a backup or add the app. Use the 
 
 ## Add a mod
 
-Open Backhoe, go to the **Mods** tab, and drop the mod's zip on the window, or click **Add a mod**. Close the game first. Adding a newer version of a mod keeps your settings.
+Click **Get mods** on the **Mods** tab to see a list. Backhoe adds Big Crew, More Dynamite and Drill Depth for you, and opens the page of mods by other people.
+
+To add a zip you have, drop the mod's zip on the window, or click **Add a mod**. Close the game first. Adding a newer version of a mod keeps your settings.
 
 Mods are programs with full access to your files. Only add ones you trust, and do not run the game as administrator. See [SECURITY.md](SECURITY.md).
 
@@ -84,7 +86,7 @@ Dirt Town\
 
 ## Play with friends
 
-Some mods, such as Big Crew, need everyone in the session to have them. Click **Share my mods**:
+Some mods, such as Big Crew, need everyone in the session to have them. Click **Share mods**:
 
 - **Copy list** or **Save list** makes a list to read, with the name, version and download page of each mod you have on.
 - **Copy crew code** makes a short code. Friends paste it into the same window and click **Compare** to see which mods are missing, turned off, or different from yours. **Get** then adds missing or older copies of Big Crew, Drill Depth and More Dynamite. Other mods they add themselves. **Use their settings** copies your settings for the mods you both have, after asking.
