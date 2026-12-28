@@ -14,6 +14,7 @@
   - The dump, about ten minutes after the fifth first joined: 99 frames a second, 3 ms of the 16.7 ms a game step may take, no packets lost
 - [ ] Load a save made with five players, with the full crew and then with fewer people
 - [ ] Five players for an hour or more
+- [x] 24 charges in one blast in the real game, December 27 2026
 - [ ] Six to eight players
 - [ ] Safe start with a real crash of the real game. Tested with the stand-in game so far
 - [x] Restored a real save with the app, December 25 2026
@@ -50,6 +51,7 @@
 ## Next: 0.16.0
 
 - [x] **Refresh** on the Mods and Saves tabs, which says what changed
+- [ ] **Put Backhoe back:** another loader's `version.dll` can take Backhoe's place, or none is left. Then our mods stop without a word in the game. Offer a one-click repair in the app, and warn on Play
 - [ ] **Get mods:** a page in the app that lists our mods, a line about each, and an Add button
 - [ ] **Report a problem:** one button that makes a zip with the loader log, the mod list and the game version. No names and no Steam IDs
 - [ ] **Play with a preset:** pick one beside the Play button
