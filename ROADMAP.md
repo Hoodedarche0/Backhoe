@@ -85,6 +85,7 @@
 ## 0.20.0: how it looks
 
 - [ ] A pass over the colours, the theme and the layout of the whole app (asked for on December 28 2026)
+  - **The dirt theme stays.** It is key to the game. This pass makes it better, it does not replace it
 
 ## After that
 
