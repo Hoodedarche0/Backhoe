@@ -569,7 +569,7 @@ Check 'its mod is on in the list' (@((ListMods) -like 'their-mod|Their mod|1.5|O
 Check 'and can be turned off' ((Run $app '--mod-off their-mod') -eq 0 -and (Test-Path "$game\mods\_their-mod") -and @((ListMods) -like '_their-mod|Their mod|1.5|Off').Count -eq 1)
 Check 'and on again' ((Run $app '--mod-on _their-mod') -eq 0 -and (Test-Path "$game\mods\their-mod"))
 Run $app "--crew-code `"$code`"" | Out-Null
-Check 'a crew code holds our mods only' (@((CompareCode) -like '*Their mod*').Count -eq 0)
+Check 'a crew code holds our mods only' (@((CompareCode) -like '*Their mod*Only you have it on*').Count -eq 1)
 $make = Join-Path $env:TEMP 'their zip'
 New-Item $make -ItemType Directory -Force | Out-Null
 Set-Content "$make\mod.toml" "name = `"Zipped`"`nversion = `"2.0`""
