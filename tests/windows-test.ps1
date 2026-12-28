@@ -662,6 +662,16 @@ Add-Content "$game\mods\their-mod\mod.toml" "`n# Needs extended luau = true"
 Check 'one that needs it is pointed out' (@((Health) -like 'problem|Their mod needs extended Luau, which is off*Turn it on').Count -eq 1)
 Health 'fix' | Out-Null
 Check 'and it can be turned on' (@((Get-Content $ini) -match '^extended luau = true$').Count -eq 1 -and @((Health) -like '*extended Luau*').Count -eq 0 -and @((Get-Content $ini) -match '^spawner = false$').Count -eq 1)
+# Our F10 menu and theirs.
+New-Item "$game\mods\machine-menu" -ItemType Directory -Force | Out-Null
+Copy-Item $dll "$game\mods\machine-menu\machine-menu.dll"
+Set-Content "$game\mods\machine-menu\mod.ini" "[mod]`nname = Machine Menu`nversion = 0.1.0"
+Check 'our F10 menu alone is fine' (@((Health) -like '*F10 menu is on*').Count -eq 0)
+Run $app '--other-loader menu-on' | Out-Null
+Check 'two F10 menus are pointed out' (@((Health) -like "problem|Machine Menu stays off: the other loader's F10 menu is on*Use Machine Menu").Count -eq 1)
+Health 'fix' | Out-Null
+Check 'and one click picks ours' (@((Health) -like '*F10 menu is on*').Count -eq 0 -and @((Get-Content $ini) -match '^spawner = false$').Count -eq 1)
+Remove-Item "$game\mods\machine-menu" -Recurse
 Check 'the other loader agrees' ((Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*spawner false*extended luau true*' }).Count -eq 1)
 Set-Content $ini "# Enable the optional machine menu. Restart after changing this.`r`nSpawner=false`r`n# mine`r`nextended_luau = true"
 Check 'its menu can be turned on' ((Run $app '--other-loader menu-on') -eq 0 -and (Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*spawner true*extended luau true*' }).Count -eq 1)

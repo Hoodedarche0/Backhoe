@@ -45,6 +45,11 @@ public static class Health
         List<string> needy = mods.Where(m => m.Guest && m.Works && m.WantsLuau).Select(m => m.Name).ToList();
         if (needy.Count > 0 && !guest.Has(Guest.Luau)) Bad(list, string.Join(", ", needy) + (needy.Count == 1 ? " needs" : " need") + " extended Luau, which is off.", "Parts of the mod do nothing without it. It also gives more access to the scripts of anyone whose game you join, so only join people you trust.", "Turn it on", delegate { guest.Set(Guest.Luau, true); });
 
+        // Our own F10 menu stays off while the other loader's is on, so that one key does not open two.
+        ModInfo ours = mods.FirstOrDefault(m => !m.Guest && m.Works && m.Folder.Equals("machine-menu", StringComparison.OrdinalIgnoreCase));
+        bool twoMenus = ours != null && guest.On && guest.Has(Guest.Menu);
+        if (twoMenus) Bad(list, ours.Name + " stays off: the other loader's F10 menu is on.", "Both open with a key and do the same, so only one can be on. Your other mods are not touched.", "Use " + ours.Name, delegate { guest.Set(Guest.Menu, false); });
+
         List<string> log = store.LastLog();
         foreach (ModInfo m in mods)
         {
@@ -67,6 +72,7 @@ public static class Health
                 string said = log.FirstOrDefault(l => l.StartsWith(start, StringComparison.OrdinalIgnoreCase));
                 if (said == null || said.EndsWith(": active") || said.Contains("turned off")) continue;
                 string reason = log.LastOrDefault(l => l.StartsWith("[" + m.Folder + "] ", StringComparison.OrdinalIgnoreCase));
+                if (m == ours && (twoMenus || (reason != null && reason.Contains("other loader's machine menu is on")))) continue;   // said above, or solved since
                 Bad(list, m.Name + " did not start the last time you played.", reason != null ? reason.Substring(m.Folder.Length + 3) : said.Substring(start.Length), "Turn it off", delegate { store.Switch(mod, false); });
             }
         }
