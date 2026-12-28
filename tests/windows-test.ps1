@@ -816,12 +816,37 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'refresh', 'no-loader', 'busy', 'starting', 'update', 'health', 'crew', 'other', 'get', 'get 1.5', 'mods 1', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
+# The game's own mods, from Steam and by hand.
+$own = "$data\1234"
+$before = @(Get-ChildItem $data -Recurse -Force | Select-Object -ExpandProperty FullName)
+function Put($path, $text) { New-Item (Split-Path "$own\$path") -ItemType Directory -Force | Out-Null; [IO.File]::WriteAllText("$own\$path", $text) }
+function GameMods { Run $app "--game-mods `"$answer`"" | Out-Null; $a = @(Get-Content $answer); $a | ForEach-Object { Write-Host "    $_" }; return $a }
+Check 'no game mods, no trouble' (@(GameMods).Count -eq 0)
+Put 'workshop-mods\3861332694\mod.toml' "# a pack`nformat = 2`nid = `"bobcat_pack`"`nname = `"Bobcat Pack`"`nauthor = `"Matth`"`nversion = 3`n`n[[item]]`nname = `"not this`""
+Put 'workshop-mods\3859409466\mod.toml' "needs_build = 20263610013`nid = `"crusher`"`nname = `"Jaw Crusher`"`nversion = 33"
+Put 'workshop-mods\3859409467\mod.toml' "id = `"quiet`"`nname = `"Quiet One`""
+Put 'workshop\3860570052\blue_creek.toml' "name = `"blue_creek`""
+Put 'workshop\3860570052\workshop.toml' "author = `"robin`""
+Put 'mods\tm300\mod.toml' "id = `"tm300`"`nname = `"TM 300`"`nversion = 1"
+Put 'mods\tm300\.modloader' 'x'
+Put 'mods\mine\mod.toml' "id = `"mine`"`nname = `"My Truck`""
+New-Item "$own\workshop\5", "$own\mods\empty" -ItemType Directory -Force | Out-Null
+Put 'log\run.1.log' "mod: loaded 'bobcat_pack' 3 from C:\x/workshop-mods\3861332694`nmod: loaded 'quiet' 1 from x`nmod: 'quiet' switched off`nmod: inactive C:\x\84216643/workshop-mods\3859409466: needs a newer game: made for build 2, this game is build 1`nworkshop item 3860570052: the author's update waits, a save stands on C:\x`nmod: refused C:\x\84216643/mods\mine: truck.toml: unknown key 'brake': an item reads name"
+$g = @(GameMods)
+Check 'every game mod is listed once' ($g.Count -eq 6)
+Check 'a Steam mod, with its maker and number' ($g -contains 'Bobcat Pack|3861332694|on|Steam mod, version 3, by Matth')
+Check 'one that waits for a newer game' ($g -contains 'Jaw Crusher|3859409466|off|Waiting: it needs a newer version of the game')
+Check 'one that is off' ($g -contains 'Quiet One|3859409467|off|Steam mod. Switched off in the game')
+Check 'a Steam map' ($g -contains 'Blue creek|3860570052|on|Steam map, by robin. An update waits, because a save uses it')
+Check 'one from the other loader, and one by hand that was refused' ($g -contains 'TM 300||on|From the other loader, version 1' -and @($g -like "My Truck||off|The game says: truck.toml: unknown key 'brake'*").Count -eq 1)
+
+foreach ($tab in 'steam', 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'refresh', 'no-loader', 'busy', 'starting', 'update', 'health', 'crew', 'other', 'get', 'get 1.5', 'mods 1', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"
 }
 
+Get-ChildItem $data -Recurse -Force | Where-Object { $before -notcontains $_.FullName } | Sort-Object { $_.FullName.Length } -Descending | Remove-Item -Recurse -Force
 $count = (Names).Count
 $uninstaller = $entry.UninstallString.Trim('"')
 Run $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' | Out-Null

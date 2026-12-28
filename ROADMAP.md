@@ -73,6 +73,7 @@
   - A mod maker asks for a place with a form on this GitHub page. Nothing is listed until it was looked at
   - Files stay with their maker. One click installs only from a maker's own GitHub release, and only the exact file that was looked at (its SHA-256 is in the list). Others open their page
   - The sidebar look (Discover, Library, Settings) comes with 0.20.0
+- [x] **Steam mods on the Mods tab:** a second sheet with the mods the game looks after by itself, from the Workshop and its own mods folder, with their state in the game. To look at only (asked for on December 28 2026)
 - [x] **Say why a zip will not work**, before it is added, and why the game refused a machine (asked for on December 28 2026)
 - [ ] **Clash warnings:** say when two mods are known not to work together
 - [ ] **Share the other loader's mods too:** name them in the crew code, with a link to each page. Never the files
