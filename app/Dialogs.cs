@@ -1,4 +1,4 @@
-// The smaller windows: Health check, Get mods, Share my mods, Presets, a mod's settings, and what is new.
+// The smaller windows: Health check, Discover, Share my mods, Presets, a mod's settings, and what is new.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -41,7 +41,7 @@ class DirtWindow : Form
 // With a sheet of job notes on it. Each note has a lamp, a heading and a line or two of text.
 class NotesWindow : DirtWindow
 {
-    protected class Row { public string First, Second; public bool Good; }
+    protected class Row { public string First, Second, Side = ""; public bool Good; }
 
     protected readonly Notes notes;
     List<Row> rows = new List<Row>();
@@ -58,7 +58,7 @@ class NotesWindow : DirtWindow
         rows = newRows.ToList();
         notes.List.BeginUpdate();
         notes.List.Items.Clear();
-        foreach (Row r in rows) notes.List.Items.Add((r.Good ? "" : "Problem: ") + r.First + " " + r.Second);    // read out by screen readers
+        foreach (Row r in rows) notes.List.Items.Add((r.Good ? "" : "Problem: ") + r.First + " " + r.Second + " " + r.Side);    // read out by screen readers
         if (select >= 0 && select < rows.Count) notes.List.SelectedIndex = select;
         notes.List.EndUpdate();
         notes.List.Visible = rows.Count > 0;
@@ -77,7 +77,9 @@ class NotesWindow : DirtWindow
         using (var b = new SolidBrush(r.Good ? Ui.Grass : Ui.Rust)) g.FillEllipse(b, e.Bounds.X + Ui.S(15), e.Bounds.Y + Ui.S(r.Second == "" ? 26 : 13), d, d);
         g.SmoothingMode = SmoothingMode.Default;
         const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
-        Ui.Text(g, r.First, Ui.NoteTitle, new Rectangle(x, e.Bounds.Y + (r.Second == "" ? 0 : Ui.S(7)), width, r.Second == "" ? e.Bounds.Height : Ui.S(22)), Ui.Ink, flags);
+        int side = r.Side == "" ? 0 : TextRenderer.MeasureText(g, r.Side, Ui.Small, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width + Ui.S(6);
+        if (side > 0) TextRenderer.DrawText(g, r.Side, Ui.Small, new Rectangle(x, e.Bounds.Y + Ui.S(7), width, Ui.S(22)), picked ? Ui.Ink : Ui.FadedInk, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+        Ui.Text(g, r.First, Ui.NoteTitle, new Rectangle(x, e.Bounds.Y + (r.Second == "" ? 0 : Ui.S(7)), width - side, r.Second == "" ? e.Bounds.Height : Ui.S(22)), Ui.Ink, flags);
         TextRenderer.DrawText(g, r.Second, Ui.Small, new Rectangle(x, e.Bounds.Y + Ui.S(28), width, Ui.S(36)), picked || !r.Good ? Ui.Ink : Ui.FadedInk,
                               TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
         using (var rule = new Pen(Color.FromArgb(214, 194, 142))) g.DrawLine(rule, e.Bounds.X, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
@@ -132,79 +134,121 @@ class HealthWindow : NotesWindow
     }
 }
 
-class GetWindow : NotesWindow
+// Mods by anyone who asked for a place in the list. See Catalog.cs.
+class DiscoverWindow : NotesWindow
 {
     readonly ModStore store;
     readonly TextBox find;
+    readonly ComboBox kind;
     readonly JobButton go, page;
     readonly Lamp about = new Lamp();
     List<CatalogMod> all, shown = new List<CatalogMod>();
     List<ModInfo> here = new List<ModInfo>();
-    public string Wanted;       // the folder of a mod to fetch, once this window has closed
+    Dictionary<string, long> downloads = new Dictionary<string, long>();
+    public CatalogMod Wanted;       // the mod to add, once this window has closed
 
-    public GetWindow(ModStore store, List<CatalogMod> list) : base("Get mods", "Mods for Dirt Town", "Nothing found. Try another word.", 620, 632, Ui.R(20, 116, 580, 404))
+    public DiscoverWindow(ModStore store, List<CatalogMod> list) : base("Discover", "Mods for Dirt Town", "Nothing found. Try another word.", 620, 660, Ui.R(20, 116, 580, 404))
     {
         this.store = store;
-        all = list;
         about.Bounds = Ui.R(20, 16, 576, 40);
         Say("Search:", Ui.R(20, 70, 70, 32));
-        find = new TextBox { Bounds = Ui.R(92, 72, 508, 30), Font = Ui.NoteHeading, BackColor = Ui.Paper, ForeColor = Ui.Ink, MaxLength = 60, AccessibleName = "Search" };
-        find.TextChanged += delegate { Refill(); };
+        find = new TextBox { Bounds = Ui.R(92, 72, 318, 30), Font = Ui.NoteHeading, BackColor = Ui.Paper, ForeColor = Ui.Ink, MaxLength = 60, AccessibleName = "Search" };
+        kind = new ComboBox { Bounds = Ui.R(422, 72, 178, 30), DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Ui.NoteHeading, BackColor = Ui.Paper, ForeColor = Ui.Ink, AccessibleName = "Kind of mod" };
         go = new JobButton("", Look.Yellow) { Bounds = Ui.R(20, 532, 380, 52) };
         page = new JobButton("Open its &page", Look.Dark) { Bounds = Ui.R(412, 532, 188, 52) };
+        var ask = new JobButton("Made a mod? Ask for a &place in this list", Look.Quiet) { Bounds = Ui.R(20, 590, 580, 30) };
         go.Click += delegate { Go(); };
-        page.Click += delegate { Open(); };
+        page.Click += delegate { if (Picked != null) Open(Picked.Page); };
+        ask.Click += delegate { Open(Catalog.AskForAPlace); };
         notes.List.SelectedIndexChanged += delegate { ShowButton(); };
-        notes.List.DoubleClick += delegate { if (go.Enabled) Go(); };
-        Controls.AddRange(new Control[] { about, find, go, page });
-        Say("Huge thanks to veilednet and Strxggle. Backhoe would not be possible without them.", Ui.R(20, 594, 590, 28));
+        notes.List.DoubleClick += delegate { if (go.Enabled && MyCopy == null) Go(); };
+        Controls.AddRange(new Control[] { about, find, kind, go, page, ask });
+        Say("Huge thanks to veilednet and Strxggle. Backhoe would not be possible without them.", Ui.R(20, 624, 590, 28));
         AcceptButton = go;
-        try { here = store.List(); } catch (System.IO.IOException) { } catch (UnauthorizedAccessException) { }
+        Take(list);
+        find.TextChanged += delegate { Refill(); };
+        kind.SelectedIndexChanged += delegate { Refill(); };
+        LookAgain();
         Refill();
+    }
+
+    void LookAgain() { try { here = store.List(); } catch (System.IO.IOException) { } catch (UnauthorizedAccessException) { } }
+
+    void Take(List<CatalogMod> list)
+    {
+        all = list;
+        string keep = kind.SelectedIndex > 0 ? (string)kind.SelectedItem : "";
+        kind.Items.Clear();
+        kind.Items.Add("All kinds");
+        foreach (string t in all.SelectMany(m => m.Tags).Distinct().OrderBy(t => t)) kind.Items.Add(t);
+        kind.SelectedIndex = Math.Max(0, kind.Items.IndexOf(keep));
     }
 
     // The list from GitHub, when it is there.
     public void Use(List<CatalogMod> list)
     {
-        if (IsDisposed || list.Select(m => m.Id + m.About).SequenceEqual(all.Select(m => m.Id + m.About))) return;
-        all = list;
+        if (IsDisposed || list.Select(Print).SequenceEqual(all.Select(Print))) return;
+        Take(list);
         Refill();
     }
+    static string Print(CatalogMod m) { return m.Id + m.Name + m.By + m.About + m.Page + m.File + m.Sha256 + string.Join(",", m.Tags); }
+
+    public void Use(Dictionary<string, long> counts) { if (IsDisposed) return; downloads = counts; Refill(); }
 
     CatalogMod Picked { get { int i = notes.List.SelectedIndex; return i >= 0 && i < shown.Count ? shown[i] : null; } }
+    ModInfo MyCopy { get { return Picked == null ? null : Picked.Mine(here); } }
+
+    string Side(CatalogMod m)
+    {
+        long n;
+        string count = downloads.TryGetValue(m.Id, out n) && n > 0 ? n.ToString("N0") + (n == 1 ? " download" : " downloads") : "";
+        return string.Join("   ", new[] { string.Join(", ", m.Tags), count }.Where(x => x != ""));
+    }
 
     void Refill()
     {
         CatalogMod keep = Picked;
-        shown = Catalog.Search(all, find.Text);
-        Fill(shown.Select(m => new Row { First = m.Name, Second = (m.IsHere(here) ? "You have it. " : "") + m.About + (m.By == "" ? "" : " By " + m.By + ".") + (m.Loader ? " Runs through the other loader." : ""), Good = true }), shown.Count == 0 ? -1 : Math.Max(0, keep == null ? 0 : shown.FindIndex(m => m.Id == keep.Id)));
+        shown = Catalog.Search(all, find.Text, kind.SelectedIndex > 0 ? (string)kind.SelectedItem : "");
+        Fill(shown.Select(m =>
+        {
+            ModInfo mine = m.Mine(here);
+            return new Row { First = m.Name, Side = Side(m), Second = (mine == null ? "" : mine.Works ? "You have it. " : "You have it, turned off. ") + m.About + (m.By == "" ? "" : " By " + m.By + ".") + (m.Loader ? " Runs through the other loader." : ""), Good = true };
+        }), shown.Count == 0 ? -1 : Math.Max(0, keep == null ? 0 : shown.FindIndex(m => m.Id == keep.Id)));
         ShowButton();
     }
 
     void ShowButton()
     {
         CatalogMod m = Picked;
-        bool have = m != null && m.IsHere(here);
+        ModInfo mine = MyCopy;
         page.Enabled = m != null;
-        go.Enabled = m != null && !have;
-        go.Text = m == null ? "Pick a mod" : have ? "You have it" : m.CanAdd ? "&Add " + m.Name.Replace("&", "&&") : "&Get it from its page";
-        about.Show(m == null || m.CanAdd ? "Pick a mod, then add it." : "Download its .zip there, then drop it on Backhoe.", false);
+        go.Enabled = m != null && (mine == null || mine.CanSwitch);
+        go.Text = m == null ? "Pick a mod" : mine != null ? (!mine.CanSwitch ? "You have it" : mine.Works ? "&Turn it off" : "&Turn it on") : m.CanAdd ? "&Add " + m.Name.Replace("&", "&&") : "&Get it from its page";
+        about.Show(m == null ? "Pick a mod, then add it." : mine != null ? "You have this one." : m.CanAdd ? "Backhoe can add this one for you." : "Download its .zip there, then drop it on Backhoe.", false);
     }
 
     void Go()
     {
         CatalogMod m = Picked;
+        ModInfo mine = MyCopy;
         if (m == null) return;
-        if (!m.CanAdd) { Open(); return; }
-        Wanted = m.Id;
+        if (mine != null)
+        {
+            try { store.Switch(mine, !mine.Works); }
+            catch (Exception e) { MessageBox.Show(this, "The mod could not be switched.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            LookAgain();
+            Refill();
+            return;
+        }
+        if (!m.CanAdd) { Open(m.Page); return; }
+        Wanted = m;
         Close();
     }
 
-    void Open()
+    void Open(string link)
     {
-        if (Picked == null) return;
-        try { Process.Start(new ProcessStartInfo(Picked.Page) { UseShellExecute = true }); }
-        catch (Exception e) { MessageBox.Show(this, "The page could not be opened.\n\n" + Picked.Page + "\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); }
+        catch (Exception e) { MessageBox.Show(this, "The page could not be opened.\n\n" + link + "\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 }
 

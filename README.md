@@ -57,7 +57,9 @@ Copying `version.dll` in by hand does not make a backup or add the app. Use the 
 
 ## Add a mod
 
-Click **Get mods** on the **Mods** tab to see a list. Backhoe adds Big Crew, More Dynamite and Drill Depth for you, and opens the page of mods by other people.
+Click **Discover** on the **Mods** tab to look through mods by anyone. Search, or pick a kind. Backhoe adds some with one click and opens the page of the others.
+
+**Made a mod?** [Ask for a place in the list](https://github.com/Hoodedarche0/Backhoe/issues/new?template=list-a-mod.yml). Your files stay on your own page.
 
 To add a zip you have, drop the mod's zip on the window, or click **Add a mod**. Close the game first. Adding a newer version of a mod keeps your settings.
 

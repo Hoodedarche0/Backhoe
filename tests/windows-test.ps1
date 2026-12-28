@@ -239,7 +239,7 @@ Zip @{ 'truck/mod.toml' = 'format = 2' }
 Check 'so is a mod for the game itself' ((Add) -like "refused:*game's own Mods page*")
 Zip @{ 'notes.txt' = 'hello' }
 Check 'so is a zip with no mod' ((Add) -like 'refused:*no Backhoe mod*')
-# The list behind Get mods.
+# The list behind Discover.
 function Mods2Get($words, $file) { Run $app "--catalog `"$answer`" `"$words`" $file" | Out-Null; $a = @(Get-Content $answer); $a | ForEach-Object { Write-Host "    $_" }; return $a }
 $all = Mods2Get ''
 Check 'the list has our mods to add, and links for the rest' (@($all -like '*|add|https://github.com/Hoodedarche0/*').Count + @($all -like '*|here|https://github.com/Hoodedarche0/*').Count -eq 3 -and @($all -like 'roadzilla|*|page|*').Count -eq 1)
@@ -248,6 +248,29 @@ $odd = Join-Path $env:TEMP 'odd.json'
 Set-Content $odd '{"mods":[{"id":"a","name":"A","page":"https://evil.example/x"},{"id":"b","name":"B","page":"javascript:alert(1)"},{"id":"c","name":"C","page":"https://github.com/x/y"},{"id":"c","name":"C2","page":"https://github.com/x/z"},5,{"name":"D"}]}'
 $o = @(Mods2Get '' "`"$odd`"")
 Check 'strange links and copies are left out, and strangers cannot be added' ($o.Count -eq 1 -and $o[0] -like 'c|C||page|*')
+$sha = 'a' * 64
+Set-Content $odd ('{"mods":[' + (@(
+    '{"id":"good","name":"Good","page":"https://github.com/x/y","file":"https://github.com/x/y/releases/download/v1/good.zip","sha256":"SHA","tags":["roads","Bad!",7,"two words"]}',
+    '{"id":"nosha","name":"N","page":"https://github.com/x/y","file":"https://github.com/x/y/releases/download/v1/good.zip"}',
+    '{"id":"elsewhere","name":"E","page":"https://github.com/x/y","file":"https://github.com/z/y/releases/download/v1/good.zip","sha256":"SHA"}',
+    '{"id":"climbs","name":"C","page":"https://github.com/x/y","file":"https://github.com/x/y/../../z/y/releases/download/v1/good.zip","sha256":"SHA"}',
+    '{"id":"program","name":"P","page":"https://github.com/x/y","file":"https://github.com/x/y/releases/download/v1/good.exe","sha256":"SHA"}',
+    '{"id":"nexus","name":"X","page":"https://www.nexusmods.com/dirttown/mods/7","file":"https://www.nexusmods.com/dirttown/mods/7/releases/download/v1/good.zip","sha256":"SHA"}') -join ',').Replace('SHA', $sha) + ']}')
+$f = @(Mods2Get '' "`"$odd`"")
+Check 'a mod by someone else is added only from its own page, with a checksum' ($f.Count -eq 6 -and @($f -like '*|add|*').Count -eq 1 -and $f[0] -like 'good|*|add|*|roads,two words|*good.zip')
+Check 'a search finds tags' (@(Mods2Get 'blasting').Count -eq 2)
+$real = 'https://github.com/Hoodedarche0/big-crew'
+$into = Join-Path $env:TEMP 'listed'; New-Item -ItemType Directory -Force $into | Out-Null
+Set-Content $odd "{`"mods`":[{`"id`":`"wrong`",`"name`":`"Wrong`",`"page`":`"$real`",`"file`":`"$real/releases/download/v0.1.3/big-crew.zip`",`"sha256`":`"$sha`"}]}"
+Run $app "--fetch-listed `"$odd`" wrong `"$into`" `"$answer`"" | Out-Null
+Check 'a file that is not the one that was checked is refused' ((Get-Content $answer -Raw) -like 'refused:*not the one that was checked*')
+$sum = (Get-FileHash (Join-Path $into 'big-crew.zip')).Hash.ToLower(); Remove-Item "$into\*"
+Set-Content $odd "{`"mods`":[{`"id`":`"right`",`"name`":`"Right`",`"page`":`"$real`",`"file`":`"$real/releases/download/v0.1.3/big-crew.zip`",`"sha256`":`"$sum`"}]}"
+Run $app "--fetch-listed `"$odd`" right `"$into`" `"$answer`"" | Out-Null
+Check 'and the one that was checked is downloaded' ((Get-Content $answer -Raw) -like 'ok:*big-crew.zip')
+Set-Content $odd '[{"assets":[{"name":"a.zip","download_count":5},{"name":"a.exe","download_count":100}]},{"assets":[{"name":"b.ZIP","download_count":7}]},{"assets":"x"},3]'
+Run $app "--count-downloads `"$odd`" `"$answer`"" | Out-Null
+Check 'downloads are counted over every version' ((Get-Content $answer -Raw).Trim() -eq '12')
 # Why a zip will not work, in words that help.
 foreach ($case in @(
     @(@{ 'loader/version.dll' = 'x'; 'README.txt' = 'x' }, 'a mod loader', '*mod loader, not a mod*'),

@@ -68,7 +68,7 @@
   - Name both in the mod's list entry, its README, its licence notes and its release notes
   - Public game version only at first. Stays off when the other loader's F10 menu is on
 - [x] **Get mods:** a list with a search box, read from `mods.json` in this repository, so a mod can be listed without a new Backhoe. Ours are added with one click. Others open their own page: only their authors hand out their files
-- [ ] **Discover:** grow Get mods into a place where anyone's mod can be listed (asked for on December 28 2026)
+- [x] **Discover:** grow Get mods into a place where anyone's mod can be listed (asked for on December 28 2026)
   - Each mod shows its maker, what it does, tags and how often it was downloaded, with a search box and an install or on/off button
   - A mod maker asks for a place with a form on this GitHub page. Nothing is listed until it was looked at
   - Files stay with their maker. One click installs only from a maker's own GitHub release, and only the exact file that was looked at (its SHA-256 is in the list). Others open their page

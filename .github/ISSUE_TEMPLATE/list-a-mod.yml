@@ -1,0 +1,68 @@
+name: List a mod in Discover
+description: Ask for a place for your mod in Backhoe's list
+title: "List: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing your mod. It is looked at before it is listed. Your files stay on your own page: Backhoe links to them and never copies them.
+
+        This form is public, so please do not write anything private in it.
+  - type: input
+    id: name
+    attributes:
+      label: Name of the mod
+    validations:
+      required: true
+  - type: input
+    id: by
+    attributes:
+      label: Who made it
+      description: The name to show. A gamertag is fine.
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Its page
+      description: On GitHub, Nexus Mods or the Steam Workshop. One-click adding only works for a zip in a GitHub release.
+      placeholder: https://github.com/you/your-mod
+    validations:
+      required: true
+  - type: input
+    id: about
+    attributes:
+      label: What it does
+      description: One plain sentence, up to 160 letters.
+    validations:
+      required: true
+  - type: input
+    id: tags
+    attributes:
+      label: Kind of mod
+      description: Up to four, such as machine, roads, blasting, co-op, map.
+  - type: dropdown
+    id: runs
+    attributes:
+      label: How it runs
+      options:
+        - Through Backhoe itself
+        - Through Dirt Town Mod Loader by veilednet
+        - It is a machine or map for the game itself
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Game version it was tested on
+      description: The 12 letters and digits the game shows, such as 8bc760ee0dcf.
+  - type: checkboxes
+    id: sure
+    attributes:
+      label: Before you send it
+      options:
+        - label: I made this mod, or its maker said I may ask for this.
+          required: true
+        - label: It holds no game files, and nobody else's work without their permission.
+          required: true

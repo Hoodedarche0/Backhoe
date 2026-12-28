@@ -156,7 +156,15 @@ static class Program
         {
             List<CatalogMod> all = args.Length > 3 ? Catalog.Read(File.ReadAllText(args[3])) : Catalog.BuiltIn();
             List<ModInfo> here = new ModStore().List();
-            File.WriteAllLines(args[1], Catalog.Search(all, args.Length > 2 ? args[2] : "").Select(m => m.Id + "|" + m.Name + "|" + m.By + "|" + (m.IsHere(here) ? "here" : m.CanAdd ? "add" : "page") + "|" + m.Page));
+            File.WriteAllLines(args[1], Catalog.Search(all, args.Length > 2 ? args[2] : "").Select(m => m.Id + "|" + m.Name + "|" + m.By + "|" + (m.IsHere(here) ? "here" : m.CanAdd ? "add" : "page") + "|" + m.Page + "|" + string.Join(",", m.Tags) + "|" + m.File));
+            return 0;
+        }
+        if (args[0] == "--count-downloads" && args.Length == 3) { File.WriteAllText(args[2], Catalog.CountDownloads(File.ReadAllText(args[1])).ToString()); return 0; }
+        // Downloads the zip of a listed mod into a folder, checks it, and leaves it there.
+        if (args[0] == "--fetch-listed" && args.Length == 5)
+        {
+            try { File.WriteAllText(args[4], "ok:" + Catalog.Fetch(Catalog.Read(File.ReadAllText(args[1])).First(m => m.Id == args[2]), args[3])); }
+            catch (Exception e) { File.WriteAllText(args[4], "refused:" + e.Message); }
             return 0;
         }
         if (args[0] == "--zip-trouble" && args.Length == 4) { File.WriteAllLines(args[3], ModZip.Trouble(args[1], args[2])); return 0; }

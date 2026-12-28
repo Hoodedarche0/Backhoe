@@ -102,10 +102,10 @@ class MainWindow : Form
         savesPage.Controls.AddRange(new Control[] { status, backUp, backups, restore, open, delete });
 
         // ---- mods
-        installed = new Notes("Installed mods", "No mods yet. Click Get mods, or drop a mod's zip here.", Ui.R(24, 48, 636, 290), 58);
+        installed = new Notes("Installed mods", "No mods yet. Click Discover, or drop a mod's zip here.", Ui.R(24, 48, 636, 290), 58);
         modList = installed.List;
         addMod = new JobButton("&Add a mod", Look.Yellow) { Bounds = Ui.R(24, 346, 150, 54) };
-        getMods = new JobButton("&Get mods", Look.Dark) { Bounds = Ui.R(185, 346, 150, 54) };
+        getMods = new JobButton("&Discover", Look.Dark) { Bounds = Ui.R(185, 346, 150, 54) };
         getMods.Click += async delegate { await GetMods(); };
         preset = new JobButton("Pr&esets", Look.Dark) { Bounds = Ui.R(346, 346, 150, 54) };
         crew = new JobButton("S&hare mods", Look.Dark) { Bounds = Ui.R(507, 346, 149, 54) };
@@ -657,17 +657,33 @@ class MainWindow : Form
 
     async Task GetMods()
     {
-        string wanted;
-        using (var w = new GetWindow(mods, Catalog.BuiltIn()))
+        CatalogMod wanted;
+        using (var w = new DiscoverWindow(mods, Catalog.BuiltIn()))
         {
             // Shows at once with the list in the app. The one on GitHub follows if it is different.
-            w.Shown += async delegate { List<CatalogMod> newest = await Task.Run(() => Catalog.Newest()); if (!w.IsDisposed) w.Use(newest); };
+            w.Shown += async delegate
+            {
+                List<CatalogMod> newest = await Task.Run(() => Catalog.Newest());
+                if (!w.IsDisposed) w.Use(newest);
+                Dictionary<string, long> counts = await Task.Run(() => Catalog.Downloads(newest));
+                if (!w.IsDisposed) w.Use(counts);
+            };
             w.ShowDialog(this);
             wanted = w.Wanted;
         }
         if (wanted == null) { ReloadMods(); return; }
+        if (!ModUpdates.IsKnown(wanted.Id))
+        {
+            // From here it is the same as a zip that was dropped on the window, questions and checks included.
+            string folder = Path.Combine(Path.GetTempPath(), Updater.FolderPrefix + Guid.NewGuid().ToString("N")), zip = null;
+            Directory.CreateDirectory(folder);
+            try { if (await Work("Downloading " + wanted.Name + "...", delegate { zip = Catalog.Fetch(wanted, folder); })) await AddMods(new[] { zip }); }
+            finally { ModZip.Remove(folder); }
+            ReloadMods();
+            return;
+        }
         ModUpdate get = null;
-        if (!await Work("Asking GitHub...", delegate { get = ModUpdates.Find(wanted); })) return;
+        if (!await Work("Asking GitHub...", delegate { get = ModUpdates.Find(wanted.Id); })) return;
         if (get == null) { Say("GitHub has no download for this mod right now. Try again later.", MessageBoxIcon.Information); return; }
         await UpdateMods(new List<ModUpdate> { get }, "Get");
         ReloadMods();
@@ -717,7 +733,7 @@ class MainWindow : Form
             };
             return new SettingsWindow(new ModInfo { Name = "Sample mod", Version = "" }, "", sample, false);
         }
-        if (how == "get") return new GetWindow(mods, Catalog.BuiltIn());
+        if (how == "get") return new DiscoverWindow(mods, Catalog.BuiltIn());
         if (how == "other") return GuestSettings();
         if (how == "health") return new HealthWindow(() => CheckHealth(mods.List()));
         if (how == "news") return new NewsWindow("Backhoe 1.0.0 is ready. You have " + Updater.Current + ".", "This window closes, your saves are backed up, and Backhoe opens again. Your mods stay as they are.",
