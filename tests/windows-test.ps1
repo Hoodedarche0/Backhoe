@@ -579,6 +579,13 @@ Compress-Archive "$make\*" "$env:TEMP\Their Zip (1).zip" -Force
 Check 'its zips can be added' ((Run $app "--add-other `"$env:TEMP\Their Zip (1).zip`"") -eq 0 -and @((ListMods) -like 'Their Zip 1.zip|Zipped|2.0|On, through*').Count -eq 1)
 Check 'turned off' ((Run $app '--mod-off "Their Zip 1.zip"') -eq 0 -and (Test-Path "$game\mods\_Their Zip 1.zip"))
 Check 'and removed' ((Run $app '--remove-mod "_Their Zip 1.zip"') -eq 0 -and -not (Test-Path "$game\mods\_Their Zip 1.zip"))
+# A zip with an installer script, as ROADZILLA comes: two folders of one name, for two places.
+Zip @{ 'Big-1.0/install.ps1' = 'throw 1'; 'Big-1.0/files/game/mods/bigone/mod.toml' = "name = `"Big one`"`nversion = `"1.0`""; 'Big-1.0/files/game/mods/bigone/docs/a.txt' = 'a'; 'Big-1.0/files/appdata/bigone/mod.toml' = 'format = 2'; 'Big-1.0/files/appdata/bigone/bigone.mesh' = 'mesh' }
+Check 'a zip with an installer is taken apart' ((Run $app "--add-other `"$zip`"") -eq 0 -and (Test-Path "$game\mods\bigone\docs\a.txt") -and (Test-Path "$game\mods\bigone_machine\official\bigone\bigone.mesh") -and (Test-Path "$game\mods\bigone_machine\mod.toml"))
+Check 'and its script is left out' (@(Get-ChildItem "$game\mods" -Recurse -Filter install.ps1).Count -eq 0 -and @(Get-ChildItem "$game\mods" -Filter *.zip).Count -eq 0)
+Check 'both parts are listed' (@((ListMods) -like 'bigone|Big one|1.0|On, through*').Count -eq 1 -and @((ListMods) -like 'bigone_machine|bigone, the machine||On, through*').Count -eq 1)
+Check 'adding it again replaces it' ((Run $app "--add-other `"$zip`"") -eq 0 -and (Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*Big one 1.0*' }).Count -ge 1)
+Remove-Item "$game\mods\bigone", "$game\mods\bigone_machine" -Recurse
 Check 'our own zips are not taken for theirs' ((Run $app "--add-other `"$json`"") -eq 1)
 
 # A crash while it starts, as the loader would find it the next time.

@@ -22,7 +22,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Backhoe Mod Manager")]
 [assembly: AssemblyProduct("Backhoe Mod Manager")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.16.9.0")]
+[assembly: AssemblyVersion("0.16.10.0")]
 
 static class Program
 {

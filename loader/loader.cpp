@@ -22,7 +22,7 @@ static const char* const kReal[17] = {
 
 // The installer and the app look for this text, so it keeps its name. It tells this loader from another one.
 extern "C" __declspec(dllexport) const char ModLoaderVersion[];
-extern "C" const char ModLoaderVersion[] = "Backhoe Mod Loader 0.16.9";
+extern "C" const char ModLoaderVersion[] = "Backhoe Mod Loader 0.16.10";
 
 // ---- small helpers (the loader uses no C runtime) ---------------------------
 static WCHAR g_mods[MAX_PATH + 8];          // "<game>\mods\"

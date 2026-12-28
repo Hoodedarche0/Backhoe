@@ -19,6 +19,7 @@ public enum ModKind { Ours, Other, Broken }
 public class ZipMod
 {
     public string Folder, Inside;            // Inside: its folder in the zip, "" or ending in /
+    public string Machine;                   // a machine for the other loader to hand to the game, by this name
     public ModInfo Info = new ModInfo();
 }
 
@@ -98,6 +99,18 @@ public static class ModZip
     {
         if (SaveStore.GameIsRunning()) throw new ModZipException("Dirt Town is running. Close the game, then add the mod.");
         try { Look(zip); throw new ModZipException("This is a Backhoe mod."); } catch (OtherModException) { }
+        using (ZipArchive z = Open(zip))
+        {
+            List<ZipMod> parts = InstallerParts(z);
+            if (parts.Count > 0)
+            {
+                Directory.CreateDirectory(modsFolder);
+                foreach (ZipMod p in parts)
+                    if (Directory.Exists(Path.Combine(modsFolder, "_" + p.Folder))) throw new ModZipException(p.Folder + " is there already, but turned off. Turn it on or remove it first.");
+                Place(z, parts, modsFolder);
+                return parts[0].Folder;
+            }
+        }
         string name = new string(Path.GetFileNameWithoutExtension(zip).Where(c => c < 128 && (char.IsLetterOrDigit(c) || c == ' ' || c == '-' || c == '_' || c == '.')).ToArray()).Trim(' ', '.', '_');
         if (name.Length > 60) name = name.Substring(0, 60).Trim(' ', '.', '_');
         if (name == "" || !IsSafeName(name)) name = "mod";
@@ -107,6 +120,26 @@ public static class ModZip
         ModSettings.Put(to, File.ReadAllBytes(zip));
         if (File.Exists(off)) File.Delete(off);
         return name;
+    }
+
+    // Some zips for the other loader come with an installer script: files/game/mods/<name> for the game's
+    // folder, and files/appdata/<name>, a machine, for the profile. The script wants the other loader's own
+    // version.dll, so it cannot be used, and two folders of the same name are too much for the other loader.
+    // So the parts are put where it does find them. Empty if this is not such a zip. The script is never run.
+    static List<ZipMod> InstallerParts(ZipArchive z)
+    {
+        var parts = new List<ZipMod>();
+        foreach (ZipArchiveEntry e in z.Entries)
+        {
+            Match m = Regex.Match(PathOf(e), @"\A((?:[^/]+/)?files/(game/mods|appdata)/([^/]+)/)[^/]", RegexOptions.IgnoreCase);
+            if (!m.Success || parts.Any(p => p.Inside.Equals(m.Groups[1].Value, StringComparison.OrdinalIgnoreCase))) continue;
+            string name = m.Groups[3].Value;
+            bool machine = m.Groups[2].Value.Equals("appdata", StringComparison.OrdinalIgnoreCase);
+            if (!IsModName(name) || name.Length > 50) return new List<ZipMod>();
+            parts.Add(new ZipMod { Folder = machine ? name + "_machine" : name, Inside = m.Groups[1].Value, Machine = machine ? name : null });
+        }
+        if (parts.Count > MaxMods || parts.Select(p => p.Folder.ToLowerInvariant()).Distinct().Count() != parts.Count) return new List<ZipMod>();
+        return parts.All(p => z.Entries.Any(e => PathOf(e).Equals(p.Inside + "mod.toml", StringComparison.OrdinalIgnoreCase))) ? parts : new List<ZipMod>();
     }
 
     // The name and version in a zip for the other loader, if it says.
@@ -179,13 +212,26 @@ public static class ModZip
         using (ZipArchive z = Open(zip))
         {
             List<ZipMod> mods = Look(z);
+            Place(z, mods, modsFolder);
+            return mods;
+        }
+    }
+
+    static void Place(ZipArchive z, List<ZipMod> mods, string modsFolder)
+    {
+        {
             string mark = Guid.NewGuid().ToString("N").Substring(0, 8);
             // The loader and the app skip folders that start with a dot.
             string fresh = Path.Combine(modsFolder, ".adding-" + mark), old = Path.Combine(modsFolder, ".replaced-" + mark);
             var moved = new List<string>();     // done so far, to undo if a later one fails
             try
             {
-                foreach (ZipMod m in mods) Unpack(z, m, mods, Path.Combine(fresh, m.Folder), Path.Combine(modsFolder, m.Folder));
+                foreach (ZipMod m in mods)
+                {
+                    string to = Path.Combine(fresh, m.Folder);
+                    Unpack(z, m, mods, m.Machine == null ? to : Path.Combine(to, "official", m.Machine), Path.Combine(modsFolder, m.Folder));
+                    if (m.Machine != null) File.WriteAllText(Path.Combine(to, "mod.toml"), "# Written by Backhoe. The other loader copies this machine to the game's own mods folder.\r\nname = \"" + m.Machine + ", the machine\"\r\n");
+                }
                 Directory.CreateDirectory(old);
                 foreach (ZipMod m in mods)
                 {
@@ -213,7 +259,6 @@ public static class ModZip
             }
             Remove(fresh);
             Remove(old);
-            return mods;
         }
     }
 
