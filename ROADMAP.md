@@ -138,6 +138,13 @@ Each mod gets its own repository, like Big Crew.
   - Find out whether the update made room for more than 8. If not, every fixed group of 8 has to be found and made bigger, in what is sent, saved and shown. A missed one can damage a save
   - Try 9 before 16, on a copied save. Watch the host's upload, which already reached 1.1 MB/s as a fifth player joined
 - [ ] Check what saves made with Big Crew do in the new version
+- [x] Read staging5 build `d92831bb5c11` (December 26 2026, Steam 27700264). Read only, nothing tried in the game
+  - **It still allows 4 players**, and still makes 8 player bodies (`0xe7cab4`). All three mods can be ported. Every address moved, and will again in the release
+  - Big Crew: host check `0xb68a7e`, its messages `0xb6d0ad` and `0xb6d0c3`; guest check `0xb63091`, its message `0xb6375d`; player list warning `0xb67ac0`, its message `0xb67ac8`
+  - More Dynamite: settings call `0x6f648e` to `0x746a50`; check on a loaded charge `0xcb72ed`, reading site+`0xe100` into r10d, not r9d
+  - Drill Depth: caption call `0x11610c5` to `0xdb7010`; tool at site+`0x820`, deepest at site+`0xe0e8`. The drill's state is behind a pointer now, at site+`0xae0`: phase at +`0x20`. Find where it keeps the progress
+  - This player's number is at site+`0x11b14`
+  - `big-crew/tools/find_checks.py` finds none of the three checks there. Teach it the new shapes
 
 **Next mod ideas**, after checking what others have made and what the developers plan (snow next, then forestry, roads, mining, racing and mud)
 
