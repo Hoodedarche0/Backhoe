@@ -246,7 +246,7 @@ Check 'the list has our mods to add, and links for the rest' (@($all -like '*|ad
 Check 'a search finds by any word' (@(Mods2Get 'truck gravel').Count -eq 1 -and @(Mods2Get 'barsou').Count -eq 1 -and @(Mods2Get 'zzz').Count -eq 0)
 $odd = Join-Path $env:TEMP 'odd.json'
 Set-Content $odd '{"mods":[{"id":"a","name":"A","page":"https://evil.example/x"},{"id":"b","name":"B","page":"javascript:alert(1)"},{"id":"c","name":"C","page":"https://github.com/x/y"},{"id":"c","name":"C2","page":"https://github.com/x/z"},5,{"name":"D"}]}'
-$o = Mods2Get '' "`"$odd`""
+$o = @(Mods2Get '' "`"$odd`"")
 Check 'strange links and copies are left out, and strangers cannot be added' ($o.Count -eq 1 -and $o[0] -like 'c|C||page|*')
 # Why a zip will not work, in words that help.
 foreach ($case in @(
