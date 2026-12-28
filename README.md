@@ -118,6 +118,7 @@ Backhoe comes with its own mod loader, the small `version.dll` in the game's fol
 Some mods, such as ROADZILLA, are made for [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) by veilednet. Backhoe can run that loader, unchanged, as a part of itself, next to your Backhoe mods.
 
 - Drop the mod's **.zip** on the Mods tab, without unzipping it. Backhoe asks before it gets the other loader from its own GitHub page, and accepts only the exact file it was tested with. If a zip comes with an install script, do not run the script
+- Machines packed for the game's own MODS page work the same way: drop the .zip, and Backhoe puts them where the game looks
 - Do not copy that loader's `version.dll` into the game yourself. It would take Backhoe's place
 - Machines also have a switch in the game, on the **MODS** page of its main menu. Both have to be on
 - Its F10 machine menu starts off. To use it, set `spawner = true` in `mod_configs\mod_loader.ini`

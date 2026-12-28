@@ -17,6 +17,8 @@ public class ModInfo
     public bool HasSettings; // it has settings that can be changed here
     public bool OtherLoader; // it is a real mod, but made for the other loader
     public bool Guest;       // and the other loader is on, so it can run
+    public bool Misplaced;   // a machine that is not where the game or the other loader takes it
+    public List<string> Machines = new List<string>();     // the ids of the machines it hands to the game
     public bool OffInGame;   // a machine that is switched off on the game's own MODS page
     public bool Unzipped;    // the mod is somewhere deep inside: someone unzipped a download here by hand
     public List<string> GameBuilds = new List<string>();   // the game versions it says it is for, if it says
@@ -105,7 +107,6 @@ public class ModStore
             m.HasSettings = m.CanSwitch && ModSettings.Any(dir);
             list.Add(m);
         }
-        MarkOffInGame(list);
         // The other loader also takes zips as they are.
         foreach (string zip in Directory.GetFiles(ModsFolder, "*.zip"))
         {
@@ -116,10 +117,28 @@ public class ModStore
             m.State = !guest ? "Will not load: it was made for another mod loader" : off ? "Off" : "On, through the other loader";
             list.Add(m);
         }
+        foreach (ModInfo m in list.Where(m => m.Misplaced && m.Guest && m.Works)) m.State = "Will not load yet: it has to be moved. The Health check does it";
+        MarkOffInGame(list);
         return list.OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     // Reading a mod's DLL takes a moment, and the list is made often.
+    // Puts a machine where the other loader finds it and hands it to the game.
+    public void PlaceMachine(ModInfo mod)
+    {
+        if (SaveStore.GameIsRunning()) throw new IOException("Dirt Town is running. Close the game first.");
+        ModInfo now = List().FirstOrDefault(m => m.Folder == mod.Folder);
+        if (now == null || !now.Misplaced) throw new IOException("That mod has changed. Look again.");
+        string from = Path.Combine(ModsFolder, now.Folder);
+        if (File.Exists(from)) { ModZip.AddOther(from, ModsFolder); Remove(now); return; }
+        ZipMod machine = ModZip.Machine(ReadIni(Path.Combine(from, "mod.toml")));
+        string to = Path.Combine(ModsFolder, machine.Folder);
+        if (Directory.Exists(to) || Directory.Exists(Path.Combine(ModsFolder, "_" + machine.Folder))) throw new IOException("There is already one called " + machine.Folder + ".");
+        Directory.CreateDirectory(Path.Combine(to, "official"));
+        ModZip.WriteWrapper(to, machine.Title ?? machine.Machine);
+        Directory.Move(from, Path.Combine(to, "official", machine.Machine));
+    }
+
     static bool HoldsAMod(string dir)
     {
         try { return Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Take(2000).Any(f => f.EndsWith("\\mod.toml", StringComparison.OrdinalIgnoreCase) || f.EndsWith("\\mod.ini", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)); }
@@ -132,11 +151,7 @@ public class ModStore
     void MarkOffInGame(List<ModInfo> list)
     {
         var machines = new Dictionary<string, ModInfo>(StringComparer.OrdinalIgnoreCase);
-        foreach (ModInfo m in list.Where(m => m.Guest && m.Works))
-        {
-            string official = Path.Combine(ModsFolder, m.Folder, "official");
-            if (Directory.Exists(official)) foreach (string d in Directory.GetDirectories(official)) machines[Path.GetFileName(d)] = m;
-        }
+        foreach (ModInfo m in list.Where(m => m.Guest && m.Works)) foreach (string id in m.Machines) machines[id] = m;
         if (machines.Count == 0) return;
         try
         {
@@ -177,6 +192,9 @@ public class ModStore
         if (!toml && Directory.GetFiles(dir, "*.dll").Any(d => KindOf(d) == ModKind.Ours)) return null;
         var m = new ModInfo { Folder = folder, Name = name, Version = "", OtherLoader = true, Guest = true, Works = !off, CanSwitch = true, State = off ? "Off" : "On, through the other loader" };
         ReadToml(ReadIni(Path.Combine(dir, "mod.toml")), m);
+        m.Misplaced = ModZip.Machine(ReadIni(Path.Combine(dir, "mod.toml"))) != null;
+        string official = Path.Combine(dir, "official");
+        if (Directory.Exists(official)) m.Machines.AddRange(Directory.GetDirectories(official).Select(d => Path.GetFileName(d)));
         return m;
     }
 

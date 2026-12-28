@@ -20,6 +20,7 @@ public class ZipMod
 {
     public string Folder, Inside;            // Inside: its folder in the zip, "" or ending in /
     public string Machine;                   // a machine for the other loader to hand to the game, by this name
+    public string Title;                     // its name for people, if it gives one
     public ModInfo Info = new ModInfo();
 }
 
@@ -102,6 +103,7 @@ public static class ModZip
         using (ZipArchive z = Open(zip))
         {
             List<ZipMod> parts = InstallerParts(z);
+            if (parts.Count == 0) parts = MachineParts(z);
             if (parts.Count > 0)
             {
                 Directory.CreateDirectory(modsFolder);
@@ -142,6 +144,52 @@ public static class ModZip
         return parts.All(p => z.Entries.Any(e => PathOf(e).Equals(p.Inside + "mod.toml", StringComparison.OrdinalIgnoreCase))) ? parts : new List<ZipMod>();
     }
 
+    public static void WriteWrapper(string folder, string title)
+    {
+        File.WriteAllText(Path.Combine(folder, "mod.toml"), "# Written by Backhoe. The other loader copies this machine to the game's own mods folder.\r\nname = \"" + title.Replace("\\", "").Replace("\"", "") + "\"\r\n");
+    }
+
+    // A machine as the game itself wants it says "format = 2" and its id at the top of its mod.toml.
+    // Null if these lines are not from one.
+    public static ZipMod Machine(IEnumerable<string> toml)
+    {
+        List<string> top = toml.Select(l => l.Trim().TrimStart('\uFEFF')).TakeWhile(l => !l.StartsWith("[")).ToList();
+        Match id = top.Select(l => Regex.Match(l, "\\Aid\\s*=\\s*[\"']([^\"']+)[\"']")).FirstOrDefault(m => m.Success);
+        if (id == null || !top.Any(l => Regex.IsMatch(l, "\\Aformat\\s*=\\s*[0-9]"))) return null;
+        string name = id.Groups[1].Value;
+        if (!IsModName(name) || name.Length > 50) return null;
+        var info = new ModInfo();
+        ModStore.ReadToml(top, info);
+        return new ZipMod { Folder = name + "_machine", Machine = name, Title = info.Name };
+    }
+
+    static bool InOfficial(string path) { return Regex.IsMatch(path, "(\\A|/)official/[^/]+/mod\\.toml\\z", RegexOptions.IgnoreCase); }
+
+    // Machines packed for the game's own mods folder. The other loader only takes them inside a folder of
+    // its own, so they get one. Empty if there are none, or if the rest of the zip is not clear.
+    static List<ZipMod> MachineParts(ZipArchive z)
+    {
+        var parts = new List<ZipMod>();
+        bool any = false;
+        foreach (ZipArchiveEntry e in z.Entries)
+        {
+            string path = PathOf(e);
+            if (!Path.GetFileName(path).Equals("mod.toml", StringComparison.OrdinalIgnoreCase) || e.Length > 1 << 20 || InOfficial(path)) continue;
+            ZipMod part = Machine(Lines(e));
+            if (part != null) any = true;
+            else
+            {
+                string[] at = path.Split('/');
+                if (at.Length < 2 || !IsModName(at[at.Length - 2])) return new List<ZipMod>();
+                part = new ZipMod { Folder = at[at.Length - 2] };
+            }
+            part.Inside = path.Substring(0, path.Length - "mod.toml".Length);
+            parts.Add(part);
+        }
+        bool clear = any && parts.Count <= MaxMods && parts.Select(p => p.Folder.ToLowerInvariant()).Distinct().Count() == parts.Count;
+        return clear ? parts : new List<ZipMod>();
+    }
+
     // The name and version in a zip for the other loader, if it says.
     public static void ReadOther(string zip, ModInfo m)
     {
@@ -151,6 +199,8 @@ public static class ModZip
             {
                 ZipArchiveEntry e = z.Entries.Take(MaxFiles).Where(f => Path.GetFileName(PathOf(f)).Equals("mod.toml", StringComparison.OrdinalIgnoreCase) && f.Length < 65536).OrderBy(f => f.FullName.Length).FirstOrDefault();
                 if (e != null) ModStore.ReadToml(Lines(e), m);
+                m.Misplaced = MachineParts(z).Count > 0;
+                foreach (ZipArchiveEntry f in z.Entries.Where(f => InOfficial(PathOf(f)))) m.Machines.Add(PathOf(f).Split('/').Reverse().ElementAt(1));
             }
         }
         catch (InvalidDataException) { }
@@ -230,7 +280,7 @@ public static class ModZip
                 {
                     string to = Path.Combine(fresh, m.Folder);
                     Unpack(z, m, mods, m.Machine == null ? to : Path.Combine(to, "official", m.Machine), Path.Combine(modsFolder, m.Folder));
-                    if (m.Machine != null) File.WriteAllText(Path.Combine(to, "mod.toml"), "# Written by Backhoe. The other loader copies this machine to the game's own mods folder.\r\nname = \"" + m.Machine + ", the machine\"\r\n");
+                    if (m.Machine != null) WriteWrapper(to, m.Title ?? m.Machine + ", the machine");
                 }
                 Directory.CreateDirectory(old);
                 foreach (ZipMod m in mods)

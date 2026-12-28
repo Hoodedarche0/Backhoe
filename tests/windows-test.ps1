@@ -597,6 +597,26 @@ Health 'fix' | Out-Null
 Check 'and can be removed' (-not (Test-Path "$game\mods\Big-1.0"))
 Check 'adding it again replaces it' ((Run $app "--add-other `"$zip`"") -eq 0 -and (Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*Big one 1.0*' }).Count -ge 1)
 Remove-Item "$game\mods\bigone", "$game\mods\bigone_machine" -Recurse
+# A machine packed for the game's own mods folder.
+$toml = "format = 2`nid = `"layer`"`nname = `"Layer 5`"`nversion = 18`n`n[[item]]`nid = `"layer`"`nfile = `"layer.toml`""
+Zip @{ 'README.txt' = 'r'; 'layer/mod.toml' = $toml; 'layer/layer.mesh' = 'mesh' }
+Check 'a machine for the game gets the folder it needs' ((Run $app "--add-other `"$zip`"") -eq 0 -and (Test-Path "$game\mods\layer_machine\official\layer\layer.mesh") -and @((ListMods) -like 'layer_machine|Layer 5||On, through*').Count -eq 1 -and @(Get-ChildItem "$game\mods" -Filter *.zip).Count -eq 0)
+Check 'and the other loader has nothing to say against it' ((Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*belongs in the folder*' }).Count -eq 0)
+Remove-Item "$game\mods\layer_machine" -Recurse
+Copy-Item $zip "$game\mods\Layer 1.zip"
+Check 'one put there whole is noticed' (@((ListMods) -like 'Layer 1.zip|*has to be moved*').Count -eq 1 -and @((Health) -like 'problem|*not where the game looks*Fix it').Count -eq 1)
+Health 'fix' | Out-Null
+Check 'and put right' ((Test-Path "$game\mods\layer_machine\official\layer\mod.toml") -and -not (Test-Path "$game\mods\Layer 1.zip") -and @((Health) -like '*not where the game looks*').Count -eq 0)
+Remove-Item "$game\mods\layer_machine" -Recurse
+Expand-Archive $zip "$env:TEMP\layer out" -Force
+Copy-Item "$env:TEMP\layer out\layer" "$game\mods\layer" -Recurse
+Health 'fix' | Out-Null
+Check 'also as a folder' ((Test-Path "$game\mods\layer_machine\official\layer\layer.mesh") -and -not (Test-Path "$game\mods\layer"))
+Remove-Item "$game\mods\layer_machine" -Recurse
+# A zip that has the right folders already stays as it is.
+Zip @{ 'mods/dry/mod.toml' = "name = `"Dry`""; 'mods/dry/official/dry/mod.toml' = $toml.Replace('layer', 'dry') }
+Check 'a wrapped one stays a zip' ((Run $app "--add-other `"$zip`"") -eq 0 -and @(Get-ChildItem "$game\mods" -Filter *.zip).Count -eq 1 -and @((ListMods) -like '*.zip|Dry||On, through*').Count -eq 1)
+Remove-Item "$game\mods\*.zip"
 Check 'our own zips are not taken for theirs' ((Run $app "--add-other `"$json`"") -eq 1)
 
 # A crash while it starts, as the loader would find it the next time.
