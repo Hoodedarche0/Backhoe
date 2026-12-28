@@ -145,6 +145,9 @@ Each mod gets its own repository, like Big Crew.
   - More Dynamite: settings call `0x6f648e` to `0x746a50`; check on a loaded charge `0xcb72ed`, reading site+`0xe100` into r10d, not r9d
   - Drill Depth: caption call `0x11610c5` to `0xdb7010`; tool at site+`0x820`, deepest at site+`0xe0e8`. The drill's state is behind a pointer now, at site+`0xae0`: phase at +`0x20`. Find where it keeps the progress
   - This player's number is at site+`0x11b14`
+  - [x] More Dynamite 0.1.3 and Drill Depth 0.1.2 work with it. The drill's progress is at +`0x2c4` in that record
+  - [ ] Big Crew 0.1.4 is ready and tested against both versions, but not published yet
+  - [ ] Try all three in a running staging5 game
   - `big-crew/tools/find_checks.py` finds none of the three checks there. Teach it the new shapes
 
 **Next mod ideas**, after checking what others have made and what the developers plan (snow next, then forestry, roads, mining, racing and mud)
