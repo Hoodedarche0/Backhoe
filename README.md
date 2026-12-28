@@ -6,6 +6,15 @@
 
 > **Early test build.** Every change is tested automatically on Windows with a stand-in game. It has also run the real game, with five players. Expect rough edges, and tell us about them under Issues.
 
+## A huge thank you
+
+**Backhoe would not be possible without these two.** They worked out how Dirt Town ticks, shared what they built, and gave their blessing for Backhoe to build on it:
+
+- **[veilednet](https://github.com/veilednet)**, for [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader). It is what lets Backhoe run ROADZILLA and so many other mods.
+- **Strxggle**, for [Vehicle Spawn Menu](https://www.nexusmods.com/dirttown/mods/62), where the F10 machine menu began.
+
+If you enjoy Backhoe, please visit their pages and leave them some love too.
+
 ## Install
 
 1. Close Dirt Town.
