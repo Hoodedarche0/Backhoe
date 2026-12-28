@@ -544,7 +544,7 @@ Check 'the list has names and versions' ($l -contains '- Test Mod 1.2.3' -and $l
 Check 'and where to get them' ($l -contains '  https://github.com/Hoodedarche0/more-dynamite/releases')
 Check 'but not a mod for another loader, or one that is off' (@($l -like '*roadroller*').Count -eq 0 -and @($l -like '*turned-off*').Count -eq 0)
 Check 'the health check explains the one for another loader' (@((Health) -like 'problem|roadroller was made for another mod loader*Turn that on').Count -eq 1)
-Remove-Item "$game\mods\roadroller", "$game\mods\more-dynamite" -Recurse
+Remove-Item "$game\mods\roadroller" -Recurse
 if (Test-Path "$game\mods\nested") { Remove-Item "$game\mods\nested" -Recurse }
 
 # ---- The other loader as a part of Backhoe. This downloads the real one.
