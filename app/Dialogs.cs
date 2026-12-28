@@ -142,7 +142,7 @@ class GetWindow : NotesWindow
     List<ModInfo> here = new List<ModInfo>();
     public string Wanted;       // the folder of a mod to fetch, once this window has closed
 
-    public GetWindow(ModStore store, List<CatalogMod> list) : base("Get mods", "Mods for Dirt Town", "Nothing found. Try another word.", 620, 600, Ui.R(20, 116, 580, 404))
+    public GetWindow(ModStore store, List<CatalogMod> list) : base("Get mods", "Mods for Dirt Town", "Nothing found. Try another word.", 620, 632, Ui.R(20, 116, 580, 404))
     {
         this.store = store;
         all = list;
@@ -157,6 +157,7 @@ class GetWindow : NotesWindow
         notes.List.SelectedIndexChanged += delegate { ShowButton(); };
         notes.List.DoubleClick += delegate { if (go.Enabled) Go(); };
         Controls.AddRange(new Control[] { about, find, go, page });
+        Say("Huge thanks to veilednet and Strxggle. Backhoe would not be possible without them.", Ui.R(20, 594, 590, 28));
         AcceptButton = go;
         try { here = store.List(); } catch (System.IO.IOException) { } catch (UnauthorizedAccessException) { }
         Refill();

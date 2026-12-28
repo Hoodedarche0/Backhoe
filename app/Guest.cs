@@ -1,3 +1,4 @@
+// Huge thanks to veilednet: Backhoe would not be possible without this.
 // veilednet's Dirt Town Mod Loader (MIT licence), run unchanged as a part of Backhoe, for the mods that
 // need it. It is downloaded from its own GitHub page the first time someone wants it. Only this exact
 // file is accepted. Our loader starts it, see loader.cpp.
