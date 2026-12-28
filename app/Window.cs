@@ -566,18 +566,34 @@ class MainWindow : Form
     int SettingsUnder(Point p)
     {
         int i = modList.IndexFromPoint(p);
-        return i >= 0 && i < modItems.Count && modItems[i].HasSettings && SettingsIn(modList.GetItemRectangle(i)).Contains(p) ? i : -1;
+        return i >= 0 && i < modItems.Count && HasButton(modItems[i]) && SettingsIn(modList.GetItemRectangle(i)).Contains(p) ? i : -1;
     }
 
     void ChangeSettings(int i)
     {
-        if (i < 0 || i >= modItems.Count || !modItems[i].HasSettings) return;
+        if (i < 0 || i >= modItems.Count || !HasButton(modItems[i])) return;
         using (var w = SettingsFor(modItems[i])) w.ShowDialog(this);
         ReloadMods();
     }
 
+    // Mods that run through the other loader have its settings behind their button.
+    static bool HasButton(ModInfo m) { return m.HasSettings || (m.Guest && !m.Misplaced); }
+
+    SettingsWindow GuestSettings()
+    {
+        Guest guest = mods.Guest;
+        Func<string, string, string, Setting> make = (key, label, help) => new Setting { Key = key, Label = label, Help = help, Kind = SettingKind.Switch, Min = 0, Max = 1, Value = guest.Has(key) ? "1" : "0" };
+        var list = new List<Setting>
+        {
+            make(Guest.Menu, "F10 machine menu", "Lists every machine, and brings one to you or sends it back."),
+            make(Guest.Luau, "Extended Luau", "Some mods need it, such as ROADZILLA. It also gives more access to the scripts of a host you join.")
+        };
+        return new SettingsWindow(new ModInfo { Name = "Other loader", Version = "" }, "", list, gameRunning) { Keep = change => { foreach (var c in change) guest.Set(c.Key, c.Value == "1"); } };
+    }
+
     SettingsWindow SettingsFor(ModInfo m)
     {
+        if (m.Guest) return GuestSettings();
         string folder = Path.Combine(mods.ModsFolder, m.Folder);
         return new SettingsWindow(m, folder, ModSettings.Load(folder), gameRunning);
     }
@@ -646,6 +662,11 @@ class MainWindow : Form
         if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         await Work("Adding the mod...", delegate { if (!guest.On) guest.TurnOn(); ModZip.AddOther(zip, mods.ModsFolder); });
         ReloadMods();
+        List<string> needy = modItems.Where(m => m.Guest && m.Works && m.WantsLuau).Select(m => m.Name).ToList();
+        if (needy.Count == 0 || guest.Has(Guest.Luau)) return;
+        if (MessageBox.Show(this, string.Join(", ", needy) + (needy.Count == 1 ? " needs" : " need") + " extended Luau. Turn it on?\n\nParts of the mod do nothing without it. It also gives more access to the scripts of anyone whose game you join, so only join people you trust. You can change it later with the mod's Settings button.", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        await Work("Turning it on...", delegate { guest.Set(Guest.Luau, true); });
+        ReloadMods();
     }
 
     static string Named(ModInfo m) { return m.Name + (m.Version == "" ? "" : " " + m.Version); }
@@ -674,6 +695,7 @@ class MainWindow : Form
             };
             return new SettingsWindow(new ModInfo { Name = "Sample mod", Version = "" }, "", sample, false);
         }
+        if (how == "other") return GuestSettings();
         if (how == "health") return new HealthWindow(() => CheckHealth(mods.List()));
         if (how == "news") return new NewsWindow("Backhoe 1.0.0 is ready. You have " + Updater.Current + ".", "This window closes, your saves are backed up, and Backhoe opens again. Your mods stay as they are.",
             "Version 1.0.0\r\n\r\n- A sample: this is where the changes are listed, in the words of whoever made them\r\n- A second change, to show what a list looks like\r\n\r\nVersion 0.99.0\r\n\r\n- Every version since the one you have is here, newest first", "Update");
@@ -693,11 +715,11 @@ class MainWindow : Form
         ModInfo m = modItems[e.Index];
         bool broken = !m.CanSwitch && !m.Works;
         ModUpdate ready = newerMods.FirstOrDefault(u => u.Folder == m.Folder);
-        DrawNote(e, Ui.S(48), m.HasSettings ? Ui.S(188) : m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (m.Misplaced ? ". Not in the right place yet. See the Health check" : m.OffInGame ? ". Switched off in the game's MODS page" : m.Guest ? ", runs through the other loader" : "") + (ready != null ? ". " + ready.Release.Version + " is ready" : m.Crashed ? ". Turned off after a crash" : ""), broken ? Ui.Rust : Ui.FadedInk);
+        DrawNote(e, Ui.S(48), HasButton(m) ? Ui.S(188) : m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (m.Misplaced ? ". Not in the right place yet. See the Health check" : m.OffInGame ? ". Switched off in the game's MODS page" : m.Guest ? ", runs through the other loader" : "") + (ready != null ? ". " + ready.Release.Version + " is ready" : m.Crashed ? ". Turned off after a crash" : ""), broken ? Ui.Rust : Ui.FadedInk);
         Ui.Wheel(e.Graphics, e.Bounds.X + Ui.S(28), e.Bounds.Y + e.Bounds.Height / 2f, Ui.S(17), 0, m.Works);
         if (!m.CanSwitch) return;
 
-        if (m.HasSettings)
+        if (HasButton(m))
         {
             Rectangle s = SettingsIn(e.Bounds);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;

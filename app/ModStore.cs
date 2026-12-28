@@ -17,6 +17,7 @@ public class ModInfo
     public bool HasSettings; // it has settings that can be changed here
     public bool OtherLoader; // it is a real mod, but made for the other loader
     public bool Guest;       // and the other loader is on, so it can run
+    public bool WantsLuau;   // it says it needs a setting of the other loader, see Guest.cs
     public bool Misplaced;   // a machine that is not where the game or the other loader takes it
     public List<string> Machines = new List<string>();     // the ids of the machines it hands to the game
     public bool OffInGame;   // a machine that is switched off on the game's own MODS page
@@ -192,6 +193,7 @@ public class ModStore
         if (!toml && Directory.GetFiles(dir, "*.dll").Any(d => KindOf(d) == ModKind.Ours)) return null;
         var m = new ModInfo { Folder = folder, Name = name, Version = "", OtherLoader = true, Guest = true, Works = !off, CanSwitch = true, State = off ? "Off" : "On, through the other loader" };
         ReadToml(ReadIni(Path.Combine(dir, "mod.toml")), m);
+        m.WantsLuau = Guest.Wants(string.Join("\n", ReadIni(Path.Combine(dir, "mod.toml"))));
         m.Misplaced = ModZip.Machine(ReadIni(Path.Combine(dir, "mod.toml"))) != null;
         string official = Path.Combine(dir, "official");
         if (Directory.Exists(official)) m.Machines.AddRange(Directory.GetDirectories(official).Select(d => Path.GetFileName(d)));

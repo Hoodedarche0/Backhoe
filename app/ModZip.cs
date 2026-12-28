@@ -199,6 +199,7 @@ public static class ModZip
             {
                 ZipArchiveEntry e = z.Entries.Take(MaxFiles).Where(f => Path.GetFileName(PathOf(f)).Equals("mod.toml", StringComparison.OrdinalIgnoreCase) && f.Length < 65536).OrderBy(f => f.FullName.Length).FirstOrDefault();
                 if (e != null) ModStore.ReadToml(Lines(e), m);
+                m.WantsLuau = z.Entries.Take(MaxFiles).Any(f => Path.GetFileName(PathOf(f)).Equals("mod.toml", StringComparison.OrdinalIgnoreCase) && f.Length < 65536 && Guest.Wants(string.Join("\n", Lines(f))));
                 m.Misplaced = MachineParts(z).Count > 0;
                 foreach (ZipArchiveEntry f in z.Entries.Where(f => InOfficial(PathOf(f)))) m.Machines.Add(PathOf(f).Split('/').Reverse().ElementAt(1));
             }

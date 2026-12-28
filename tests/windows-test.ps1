@@ -597,6 +597,18 @@ Health 'fix' | Out-Null
 Check 'and can be removed' (-not (Test-Path "$game\mods\Big-1.0"))
 Check 'adding it again replaces it' ((Run $app "--add-other `"$zip`"") -eq 0 -and (Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*Big one 1.0*' }).Count -ge 1)
 Remove-Item "$game\mods\bigone", "$game\mods\bigone_machine" -Recurse
+# Its settings, and a mod that says it needs one.
+$ini = "$game\mod_configs\mod_loader.ini"
+Check 'a mod that does not need extended Luau is left in peace' (@((Health) -like '*extended Luau*').Count -eq 0)
+Add-Content "$game\mods\their-mod\mod.toml" "`n# Needs extended luau = true"
+Check 'one that needs it is pointed out' (@((Health) -like 'problem|Their mod needs extended Luau, which is off*Turn it on').Count -eq 1)
+Health 'fix' | Out-Null
+Check 'and it can be turned on' (@((Get-Content $ini) -match '^extended luau = true$').Count -eq 1 -and @((Health) -like '*extended Luau*').Count -eq 0 -and @((Get-Content $ini) -match '^spawner = false$').Count -eq 1)
+Check 'the other loader agrees' ((Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*spawner false*extended luau true*' }).Count -eq 1)
+Set-Content $ini "# Enable the optional machine menu. Restart after changing this.`r`nSpawner=false`r`n# mine`r`nextended_luau = true"
+Check 'its menu can be turned on' ((Run $app '--other-loader menu-on') -eq 0 -and (Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*spawner true*extended luau true*' }).Count -eq 1)
+Check 'and off, and stays off' ((Run $app '--other-loader menu-off') -eq 0 -and (Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*spawner false*' }).Count -eq 1)
+Check 'other lines stay' (@((Get-Content $ini) -like '# mine').Count -eq 1)
 # A machine packed for the game's own mods folder.
 $toml = "format = 2`nid = `"layer`"`nname = `"Layer 5`"`nversion = 18`n`n[[item]]`nid = `"layer`"`nfile = `"layer.toml`""
 Zip @{ 'README.txt' = 'r'; 'layer/mod.toml' = $toml; 'layer/layer.mesh' = 'mesh' }
@@ -746,7 +758,7 @@ Check 'and opens the app again' ($again.Count -eq 1 -and $again[0].Id -ne $open.
 $again | Stop-Process
 Start-Sleep 1
 
-foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'refresh', 'no-loader', 'busy', 'starting', 'update', 'health', 'crew', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
+foreach ($tab in 'saves', 'mods', 'mod-updates', 'settings', 'presets', 'news', 'refresh', 'no-loader', 'busy', 'starting', 'update', 'health', 'crew', 'other', 'mods 1.5', 'crew 1.5', 'settings 1.5', 'presets 1.5', 'mod-updates 1.5') {
     $picture = Join-Path $env:TEMP "window.png"
     Check "the window opens $tab" ((Run $app "--screenshot `"$picture`" $tab") -eq 0)
     Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"

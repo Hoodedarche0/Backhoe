@@ -325,6 +325,7 @@ class SettingsWindow : DirtWindow
 {
     readonly string folder;
     readonly List<Setting> settings;
+    public Action<Dictionary<string, string>> Keep;     // for settings that are not in a config.ini
     readonly Dictionary<Setting, Control> boxes = new Dictionary<Setting, Control>();
     const int RowHeight = 84, MostRows = 5;
 
@@ -413,7 +414,7 @@ class SettingsWindow : DirtWindow
         try
         {
             var changed = settings.Where(s => Get(s) != s.Value).ToDictionary(s => s.Key, s => Get(s));
-            if (changed.Count > 0) ModSettings.Save(folder, changed);
+            if (changed.Count > 0) { if (Keep != null) Keep(changed); else ModSettings.Save(folder, changed); }
             Close();
         }
         catch (Exception e) { MessageBox.Show(this, "The settings could not be saved. Nothing was changed.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }

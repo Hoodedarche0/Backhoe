@@ -4,6 +4,7 @@
 
 - [x] First real launch with Dirt Town: loader and Big Crew both start (0.4.0)
 - [x] Solo: play a world with the mods on, save and reload
+- [x] 24 charges in one blast with the other loader and ROADZILLA on, December 28 2026
 - [ ] Two players, with the guest not using the mod
 - [x] A fifth player joined, December 25 2026, and the game ran smoothly
   - From the host's debug dump, about 45 seconds after the fifth joined: 141 frames a second, 2.7 ms of the 16.7 ms a game step may take, no packets lost, 100 to 107 ms ping, and direct links between all guests
@@ -43,6 +44,8 @@
 
 - [x] Runs mods made for veilednet's Dirt Town Mod Loader, by starting it, unchanged, as a part of Backhoe. ROADZILLA, F10 and our three mods ran together in the real game on December 27 2026
   - A new version of it means: test it, then change the version and both checksums in `app/Guest.cs`
+- [x] Settings for its F10 menu and extended Luau, and a warning when a mod needs that
+- [x] Puts machines for the game's own MODS page where they belong
 - [x] Says so when a machine is switched off in the game, or a mod was unzipped by hand
 
 ## Done in 0.16.0
@@ -61,13 +64,21 @@
 
 ## Next: 0.18.0
 
-- [ ] A switch in the app for the F10 machine menu
 - [ ] Our own F10 machine menu, as a separate mod. Waits for the terms its two authors agree to
-- [ ] **Get mods:** a page in the app that lists our mods, a line about each, and an Add button
+- [ ] **Get mods**, first: a page that lists mods, a line about each, their version, and an Add button, with a search box. Starts with our three
+- [ ] **Say why a zip will not work**, before it is added (asked for on December 28 2026): made for another version of the game, needs a newer loader, needs another mod, holds only a picture or source code, a zip inside a zip, .rar and .7z, damaged, or refused by the game. In plain words, with what to do
+  - Also read the reason the game itself gives in its log, such as "unknown key 'brake'", and show it on the mod
+- [ ] **Clash warnings:** say when two mods are known not to work together
+- [ ] **Share the other loader's mods too:** name them in the crew code, with a link to each page. Never the files
+- [ ] **Turn all mods on or off**
 - [ ] **Report a problem:** one button that makes a zip with the loader log, the mod list and the game version. No names and no Steam IDs
 - [ ] **Play with a preset:** pick one beside the Play button
 - [ ] **Name your backups**
 - [ ] **Go back a version:** keep the last copy of each mod, in case an update misbehaves
+
+## 0.20.0: how it looks
+
+- [ ] A pass over the colours, the theme and the layout of the whole app (asked for on December 28 2026)
 
 ## After that
 

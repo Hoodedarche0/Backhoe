@@ -121,7 +121,8 @@ Some mods, such as ROADZILLA, are made for [Dirt Town Mod Loader](https://github
 - Machines packed for the game's own MODS page work the same way: drop the .zip, and Backhoe puts them where the game looks
 - Do not copy that loader's `version.dll` into the game yourself. It would take Backhoe's place
 - Machines also have a switch in the game, on the **MODS** page of its main menu. Both have to be on
-- Its F10 machine menu starts off. To use it, set `spawner = true` in `mod_configs\mod_loader.ini`
+- Its F10 machine menu starts off. To use it, click **Settings** next to one of these mods
+- Some of these mods need its **extended Luau** setting. Backhoe tells you and offers to turn it on. It also gives more access to the scripts of anyone whose game you join, so only join people you trust
 - Its author says that playing online with these mods is not supported yet
 - To stop using it, click **Turn it off** in the Health check. Machines it added to the game stay there: switch them off on the game's MODS page
 

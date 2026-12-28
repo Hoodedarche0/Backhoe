@@ -7,6 +7,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 public class Guest
 {
@@ -58,13 +59,51 @@ public class Guest
             ModSettings.Put(Dll, dll);
         }
         // Its F10 machine menu can hand out any machine. Off, unless the person already has a file that says otherwise.
-        string settings = Path.Combine(configs, "mod_loader.ini");
-        if (!File.Exists(settings))
-        {
-            Directory.CreateDirectory(configs);
-            File.WriteAllText(settings, "# Backhoe leaves the F10 machine menu off. Change false to true to use it, then restart the game.\r\nspawner = false\r\n");
-        }
+        if (!File.Exists(Ini)) Set(Menu, false);
         if (File.Exists(Mark)) File.Delete(Mark);
+    }
+
+    public const string Menu = "spawner", Luau = "extended luau";
+    string Ini { get { return Path.Combine(configs, "mod_loader.ini"); } }
+    // The loader takes "Extended_Luau" for "extended luau".
+    static string KeyOf(string line)
+    {
+        int eq = line.IndexOf('=');
+        if (eq < 1 || line.TrimStart().StartsWith("#") || line.TrimStart().StartsWith(";")) return "";
+        return string.Join(" ", line.Substring(0, eq).Split(new[] { ' ', '\t', '_' }, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+    }
+
+    // One of its on and off settings, as the loader reads it.
+    public bool Has(string key)
+    {
+        string value = null;
+        try { if (File.Exists(Ini)) value = File.ReadAllLines(Ini).Where(l => KeyOf(l) == key).Select(l => l.Substring(l.IndexOf('=') + 1).Trim().ToLowerInvariant()).LastOrDefault(); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return value == null ? key == Menu : value == "true" || value == "yes" || value == "on" || value == "1";
+    }
+
+    // Changes that line and leaves the rest of the file alone.
+    public void Set(string key, bool on)
+    {
+        Encoding bytes = Encoding.GetEncoding(28591);
+        string text = File.Exists(Ini) ? bytes.GetString(File.ReadAllBytes(Ini)) : "";
+        // Under this comment of its older versions, the loader turns the menu back on by itself.
+        text = text.Replace("# Enable the optional machine menu. Restart after changing this.", "# The F10 machine menu. Set false to turn it off. Restart after changing this.");
+        var lines = text.Split('\n').ToList();
+        string now = key + " = " + (on ? "true" : "false");
+        bool found = false;
+        for (int i = 0; i < lines.Count; i++) if (KeyOf(lines[i]) == key) { lines[i] = now + (lines[i].EndsWith("\r") ? "\r" : ""); found = true; }
+        text = string.Join("\n", lines);
+        if (!found) text = text.TrimEnd() + (text.Trim() == "" ? "" : "\r\n") + now + "\r\n";
+        Directory.CreateDirectory(configs);
+        ModSettings.Put(Ini, bytes.GetBytes(text));
+    }
+
+    // What a mod.toml says about it. There is no key for this, so authors write it in words.
+    public static bool Wants(string toml)
+    {
+        return Regex.IsMatch(toml, @"extended[ _]luau", RegexOptions.IgnoreCase) && !Regex.IsMatch(toml, @"(\bnot?\b|n't|\bwithout\b)[^.\r\n]{0,25}extended[ _]luau", RegexOptions.IgnoreCase);
     }
 
     public void TurnOff()

@@ -42,6 +42,9 @@ public static class Health
         else if (guest.On && guest.Old) Bad(list, "The other loader is not the version this Backhoe goes with.", "Mods that need it may not work. The right one, " + Guest.Version + ", comes from its GitHub page.", "Get the right one", guest.TurnOn);
         else if (guest.On) list.Add(new HealthItem { Good = true, Text = "Mods made for the other loader can run.", More = "Dirt Town Mod Loader " + Guest.Version + " by veilednet, unchanged.", FixText = "Turn it off", Fix = guest.TurnOff });
 
+        List<string> needy = mods.Where(m => m.Guest && m.Works && m.WantsLuau).Select(m => m.Name).ToList();
+        if (needy.Count > 0 && !guest.Has(Guest.Luau)) Bad(list, string.Join(", ", needy) + (needy.Count == 1 ? " needs" : " need") + " extended Luau, which is off.", "Parts of the mod do nothing without it. It also gives more access to the scripts of anyone whose game you join, so only join people you trust.", "Turn it on", delegate { guest.Set(Guest.Luau, true); });
+
         List<string> log = store.LastLog();
         foreach (ModInfo m in mods)
         {
