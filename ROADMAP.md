@@ -39,6 +39,12 @@
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
 
+## Done in 0.17.0
+
+- [x] Runs mods made for veilednet's Dirt Town Mod Loader, by starting it, unchanged, as a part of Backhoe. ROADZILLA, F10 and our three mods ran together in the real game on December 27 2026
+  - A new version of it means: test it, then change the version and both checksums in `app/Guest.cs`
+- [x] Says so when a machine is switched off in the game, or a mod was unzipped by hand
+
 ## Done in 0.16.0
 
 - [x] One click puts the loader back when it is missing or another one took its place, and Play warns first
@@ -53,8 +59,10 @@
 - [x] What is new, before updating
 - [x] A warning on Play when the game was updated and the mods were not
 
-## Next: 0.17.0, after support for the other loader's mods
+## Next: 0.18.0
 
+- [ ] A switch in the app for the F10 machine menu
+- [ ] Our own F10 machine menu, as a separate mod. Waits for the terms its two authors agree to
 - [ ] **Get mods:** a page in the app that lists our mods, a line about each, and an Add button
 - [ ] **Report a problem:** one button that makes a zip with the loader log, the mod list and the game version. No names and no Steam IDs
 - [ ] **Play with a preset:** pick one beside the Play button
@@ -157,15 +165,6 @@ Each mod gets its own repository, like Big Crew.
 
 **Next mod ideas**, after checking what others have made and what the developers plan (snow next, then forestry, roads, mining, racing and mud)
 
-- [ ] **Support for mods made for veilednet's Dirt Town Mod Loader** (MIT licence), by starting it, unchanged, as a part of Backhoe
-  - [x] Trial on Windows with the stand-in game, December 26 2026, on the branch `trial-other-loader`: official 4.1.5 and Backhoe start together, six starts in a row, and a mod can reach its interface through ours
-  - [x] In build `8bc760ee0dcf` its main changes to the game and those of our three mods are in different places
-  - [ ] Its code mods in the real game. They cannot run in the stand-in game
-  - [ ] It counts our mods as its own, and after a game update would tell people they are off. Make it skip them
-  - [ ] Its F10 machine spawner is on by default. Leave it off unless someone wants it
-  - [ ] Safe start has to cover it and its mods too
-  - [ ] In the app: get it, update it, and switch, remove and add its mods. It uses `mod.toml`, zips in the mods folder, and a `_` in front of a folder to turn one off
-  - [ ] Include its licence and credit it
 - [ ] Blast timing: a set delay between charges, in More Dynamite
 - [ ] Shift report: tonnes, earnings and trip times, shown in Backhoe after playing
 - [ ] Contract board: new jobs in the game's own job format

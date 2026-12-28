@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 public class ModInfo
@@ -16,6 +17,8 @@ public class ModInfo
     public bool HasSettings; // it has settings that can be changed here
     public bool OtherLoader; // it is a real mod, but made for the other loader
     public bool Guest;       // and the other loader is on, so it can run
+    public bool OffInGame;   // a machine that is switched off on the game's own MODS page
+    public bool Unzipped;    // the mod is somewhere deep inside: someone unzipped a download here by hand
     public List<string> GameBuilds = new List<string>();   // the game versions it says it is for, if it says
 }
 
@@ -93,10 +96,16 @@ public class ModStore
                 m.State = "Will not load: move the inner " + folder + " folder up one level";
                 ReadDetails(ReadIni(Path.Combine(dir, folder, "mod.ini")), m);
             }
+            else if (HoldsAMod(dir))
+            {
+                m.Unzipped = true;
+                m.State = "Will not load: it was unzipped by hand. Add the .zip itself instead";
+            }
             else m.State = "Will not load: there is no " + folder + ".dll in it";
             m.HasSettings = m.CanSwitch && ModSettings.Any(dir);
             list.Add(m);
         }
+        MarkOffInGame(list);
         // The other loader also takes zips as they are.
         foreach (string zip in Directory.GetFiles(ModsFolder, "*.zip"))
         {
@@ -111,6 +120,51 @@ public class ModStore
     }
 
     // Reading a mod's DLL takes a moment, and the list is made often.
+    static bool HoldsAMod(string dir)
+    {
+        try { return Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Take(2000).Any(f => f.EndsWith("\\mod.toml", StringComparison.OrdinalIgnoreCase) || f.EndsWith("\\mod.ini", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)); }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    // The game has a switch of its own for each machine, on its MODS page. Its log says how they were the
+    // last time it ran.
+    void MarkOffInGame(List<ModInfo> list)
+    {
+        var machines = new Dictionary<string, ModInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (ModInfo m in list.Where(m => m.Guest && m.Works))
+        {
+            string official = Path.Combine(ModsFolder, m.Folder, "official");
+            if (Directory.Exists(official)) foreach (string d in Directory.GetDirectories(official)) machines[Path.GetFileName(d)] = m;
+        }
+        if (machines.Count == 0) return;
+        try
+        {
+            string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dirt Town");
+            if (!Directory.Exists(data)) return;
+            FileInfo last = new DirectoryInfo(data).GetDirectories().Select(d => new DirectoryInfo(Path.Combine(d.FullName, "log"))).Where(d => d.Exists)
+                .SelectMany(d => d.GetFiles("run.*.log")).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+            if (last == null) return;
+            // The game may be writing it.
+            using (var s = new FileStream(last.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var r = new StreamReader(s))
+            {
+                string line;
+                while ((line = r.ReadLine()) != null)
+                {
+                    if (line.Length > 1000 || line.IndexOf("mod", StringComparison.Ordinal) < 0) continue;
+                    Match said = Regex.Match(line, @"\bmod:? (?:'([^']+)' switched (on|off)\b|loaded '([^']+)')");
+                    ModInfo m;
+                    if (!said.Success || !machines.TryGetValue(said.Groups[1].Success ? said.Groups[1].Value : said.Groups[3].Value, out m)) continue;
+                    m.OffInGame = said.Groups[2].Value == "off";
+                }
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        foreach (ModInfo m in list.Where(m => m.OffInGame)) m.State = "On here, but switched off on the game's MODS page";
+    }
+
     static readonly Dictionary<string, ModKind> kinds = new Dictionary<string, ModKind>();
     // A folder that the other loader runs, or null. A _ in front of the name turns it off.
     static ModInfo OtherMod(string dir, string folder)

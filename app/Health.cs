@@ -46,9 +46,11 @@ public static class Health
         foreach (ModInfo m in mods)
         {
             ModInfo mod = m;
+            if (m.OffInGame) Bad(list, m.Name + " is switched off in the game.", "Dirt Town has its own switch for machines. In its main menu, open MODS, switch it on there, then start the game again.", null, null);
             if (m.Guest) continue;                       // the other loader keeps its own log
             if (m.Folder.StartsWith("_")) continue;      // turned off on purpose
             if (m.Nested) Bad(list, m.Name + " is one folder too deep, so it will not load.", "", "Fix it", delegate { store.MoveUp(mod); });
+            else if (m.Unzipped) Bad(list, m.Name + " was unzipped by hand, so it will not load.", "Remove it here, then use Add a mod with the .zip itself.", "Remove it", delegate { store.Remove(mod); });
             else if (m.OtherLoader) Bad(list, m.Name + " was made for another mod loader.", "Backhoe can run veilednet's loader for it. That is a free download from its GitHub page.", "Turn that on", guest.TurnOn);
             else if (m.Crashed) Bad(list, m.Name + " crashed the game, so it was turned off.", "The game crashed while it was starting. Look for an update, or try it once more.", "Turn it on again", delegate { store.Switch(mod, true); });
             else if (!m.Works && !m.CanSwitch) Bad(list, m.Name + " will not load.", m.State.Replace("Will not load: ", "") + ".", null, null);

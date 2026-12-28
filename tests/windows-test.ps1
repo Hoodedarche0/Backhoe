@@ -584,6 +584,17 @@ Zip @{ 'Big-1.0/install.ps1' = 'throw 1'; 'Big-1.0/files/game/mods/bigone/mod.to
 Check 'a zip with an installer is taken apart' ((Run $app "--add-other `"$zip`"") -eq 0 -and (Test-Path "$game\mods\bigone\docs\a.txt") -and (Test-Path "$game\mods\bigone_machine\official\bigone\bigone.mesh") -and (Test-Path "$game\mods\bigone_machine\mod.toml"))
 Check 'and its script is left out' (@(Get-ChildItem "$game\mods" -Recurse -Filter install.ps1).Count -eq 0 -and @(Get-ChildItem "$game\mods" -Filter *.zip).Count -eq 0)
 Check 'both parts are listed' (@((ListMods) -like 'bigone|Big one|1.0|On, through*').Count -eq 1 -and @((ListMods) -like 'bigone_machine|bigone, the machine||On, through*').Count -eq 1)
+$runs = "$data\1234\log"
+New-Item $runs -ItemType Directory -Force | Out-Null
+Set-Content "$runs\run.1.log" "mod: loaded 'bigone' 1 from here`nmain menu: mod 'bigone' switched off"
+Check 'a machine that is off in the game is pointed out' (@((ListMods) -like 'bigone_machine|*MODS page').Count -eq 1 -and @((Health) -like 'problem|bigone, the machine is switched off in the game*').Count -eq 1)
+Add-Content "$runs\run.1.log" "main menu: mod 'bigone' switched on"
+Check 'and no longer once it is on' (@((ListMods) -like 'bigone_machine|*On, through*').Count -eq 1 -and @((Health) -like '*switched off in the game*').Count -eq 0)
+Remove-Item $runs -Recurse
+Expand-Archive $zip "$game\mods\Big-1.0"
+Check 'one unzipped by hand is explained' (@((ListMods) -like 'Big-1.0|*unzipped by hand*').Count -eq 1 -and @((Health) -like 'problem|Big-1.0 was unzipped by hand*Remove it').Count -eq 1)
+Health 'fix' | Out-Null
+Check 'and can be removed' (-not (Test-Path "$game\mods\Big-1.0"))
 Check 'adding it again replaces it' ((Run $app "--add-other `"$zip`"") -eq 0 -and (Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*Big one 1.0*' }).Count -ge 1)
 Remove-Item "$game\mods\bigone", "$game\mods\bigone_machine" -Recurse
 Check 'our own zips are not taken for theirs' ((Run $app "--add-other `"$json`"") -eq 1)

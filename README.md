@@ -111,7 +111,20 @@ Your saves and save backups are not touched. Your mods stay in the `mods` folder
 
 ## Other mod loaders
 
-Backhoe comes with its own mod loader, the small `version.dll` in the game's folder. Dirt Town can only use one, so two loaders cannot run together. If setup finds another one, it sets it aside and puts it back when you uninstall. If another loader takes Backhoe's place later, or the file goes missing, your mods stop without a word in the game. Backhoe says so on the Mods tab and when you click **Play**, and one click puts it back. Mods made for other loaders do not work with Backhoe.
+Backhoe comes with its own mod loader, the small `version.dll` in the game's folder. Dirt Town can only use one, so two loaders cannot run together. If setup finds another one, it sets it aside and puts it back when you uninstall. If another loader takes Backhoe's place later, or the file goes missing, your mods stop without a word in the game. Backhoe says so on the Mods tab and when you click **Play**, and one click puts it back.
+
+### Mods made for Dirt Town Mod Loader
+
+Some mods, such as ROADZILLA, are made for [Dirt Town Mod Loader](https://github.com/veilednet/DirtTownModLoader) by veilednet. Backhoe can run that loader, unchanged, as a part of itself, next to your Backhoe mods.
+
+- Drop the mod's **.zip** on the Mods tab, without unzipping it. Backhoe asks before it gets the other loader from its own GitHub page, and accepts only the exact file it was tested with. If a zip comes with an install script, do not run the script
+- Do not copy that loader's `version.dll` into the game yourself. It would take Backhoe's place
+- Machines also have a switch in the game, on the **MODS** page of its main menu. Both have to be on
+- Its F10 machine menu starts off. To use it, set `spawner = true` in `mod_configs\mod_loader.ini`
+- Its author says that playing online with these mods is not supported yet
+- To stop using it, click **Turn it off** in the Health check. Machines it added to the game stay there: switch them off on the game's MODS page
+
+Dirt Town Mod Loader is by veilednet, under the MIT licence. It is not part of Backhoe's download. Its licence is saved beside it, in `mods\.other-loader`.
 
 ## If something goes wrong
 

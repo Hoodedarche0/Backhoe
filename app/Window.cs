@@ -693,7 +693,7 @@ class MainWindow : Form
         ModInfo m = modItems[e.Index];
         bool broken = !m.CanSwitch && !m.Works;
         ModUpdate ready = newerMods.FirstOrDefault(u => u.Folder == m.Folder);
-        DrawNote(e, Ui.S(48), m.HasSettings ? Ui.S(188) : m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (m.Guest ? ", runs through the other loader" : "") + (ready != null ? ". " + ready.Release.Version + " is ready" : m.Crashed ? ". Turned off after a crash" : ""), broken ? Ui.Rust : Ui.FadedInk);
+        DrawNote(e, Ui.S(48), m.HasSettings ? Ui.S(188) : m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (m.OffInGame ? ". Switched off in the game's MODS page" : m.Guest ? ", runs through the other loader" : "") + (ready != null ? ". " + ready.Release.Version + " is ready" : m.Crashed ? ". Turned off after a crash" : ""), broken ? Ui.Rust : Ui.FadedInk);
         Ui.Wheel(e.Graphics, e.Bounds.X + Ui.S(28), e.Bounds.Y + e.Bounds.Height / 2f, Ui.S(17), 0, m.Works);
         if (!m.CanSwitch) return;
 
