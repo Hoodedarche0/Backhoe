@@ -654,7 +654,10 @@ Set-Content "$mine\config.ini" "[settings]`r`nmax_charges = 24"
 Real '' 'an old mod is updated from its own page' { param($a) $a -like '*updated more-dynamite to*' -and (Get-FileHash "$mine\more-dynamite.dll").Hash -ne $before -and (Get-Content "$mine\config.ini" -Raw) -like '*max_charges = 24*' }
 Real 'big-crew' 'a missing mod can be fetched' { param($a) $a -like '*updated big-crew to*' -and (Test-Path "$game\mods\big-crew\big-crew.dll") }
 [IO.File]::WriteAllBytes("$game\dirttown.exe", $exe)
-Check 'and nothing is left over' (@(Get-ChildItem "$game\mods" -Force -Filter '.*').Count -eq 0 -and @(Get-ChildItem $env:TEMP -Directory -Filter 'BackhoeUpdate-*').Count -eq 0)
+# The other loader's own folders are meant to be there: ours for it, and the two it makes itself.
+$left = @(Get-ChildItem "$game\mods" -Force | Where-Object { $_.Name -like '.*' } | ForEach-Object { $_.Name })
+Write-Host "    folders with a dot: $left"
+Check 'and nothing is left over' (@($left | Where-Object { $_ -notin '.other-loader', '.cache', '.data' }).Count -eq 0 -and @(Get-ChildItem $env:TEMP -Directory -Filter 'BackhoeUpdate-*').Count -eq 0)
 foreach ($m in 'more-dynamite', 'big-crew') { if (Test-Path "$game\mods\$m") { Remove-Item "$game\mods\$m" -Recurse } }
 
 $sample = Join-Path $env:TEMP 'BackhoeSetup-sample.exe'
