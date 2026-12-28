@@ -159,6 +159,7 @@ static class Program
             File.WriteAllLines(args[1], Catalog.Search(all, args.Length > 2 ? args[2] : "").Select(m => m.Id + "|" + m.Name + "|" + m.By + "|" + (m.IsHere(here) ? "here" : m.CanAdd ? "add" : "page") + "|" + m.Page + "|" + string.Join(",", m.Tags) + "|" + m.File));
             return 0;
         }
+        if (args[0] == "--game-mods" && args.Length == 2) { File.WriteAllLines(args[1], GameMods.List().Select(m => m.Name + "|" + m.Steam + "|" + (m.Off || m.Trouble != null ? "off" : "on") + "|" + m.About)); return 0; }
         if (args[0] == "--count-downloads" && args.Length == 3) { File.WriteAllText(args[2], Catalog.CountDownloads(File.ReadAllText(args[1])).ToString()); return 0; }
         // Downloads the zip of a listed mod into a folder, checks it, and leaves it there.
         if (args[0] == "--fetch-listed" && args.Length == 5)

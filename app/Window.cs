@@ -24,6 +24,9 @@ class MainWindow : Form
     readonly Lamp status = new Lamp(), modStatus = new Lamp();
     readonly Notes backups, installed;
     readonly ListBox list, modList;
+    readonly Notes inGame;                              // the mods Dirt Town looks after by itself
+    readonly JobButton showGame, showMine, steamPage, refreshGame;
+    List<GameMod> gameMods = new List<GameMod>();
     readonly JobButton backUp, restore, delete, openMods, addMod, getMods, preset, crew, health, remove, refreshSaves, refreshMods, showMe, play, updateMods, update, updateSwitch;
     readonly Label versionLine;
     Release newer;
@@ -115,7 +118,7 @@ class MainWindow : Form
         showMe = new JobButton("Show me", Look.Yellow) { Bounds = Ui.R(526, 0, 130, 42), Visible = false };
         modStatus.Bounds = Ui.R(24, 0, 632, 40);
         addMod.Click += async delegate { await PickMods(); };
-        updateMods = new JobButton("", Look.Yellow) { Bounds = Ui.R(340, 2, 174, 32), Visible = false };
+        updateMods = new JobButton("", Look.Yellow) { Bounds = Ui.R(346, 2, 164, 32), Visible = false };
         updateMods.Click += async delegate { await UpdateMods(newerMods.ToList(), "Update"); };
         remove = new JobButton("&Remove the selected mod", Look.Quiet) { Bounds = Ui.R(240, 408, 200, 32), TextAlign = ContentAlignment.MiddleCenter };
         remove.Click += async delegate { await RemoveSelected(); };
@@ -141,7 +144,11 @@ class MainWindow : Form
             // Let go of Explorer first: it waits until this is done.
             if (files != null) BeginInvoke((Action)(async () => { modsTab.Checked = true; Activate(); await AddMods(files); }));
         };
-        openMods.Click += delegate { OpenFolder(mods.ModsFolder); };
+        openMods.Click += delegate
+        {
+            string game = inGame.Visible ? GameMods.Folder() : null, own = game == null ? null : Path.Combine(game, "mods");
+            OpenFolder(own == null ? mods.ModsFolder : Directory.Exists(own) ? own : game);
+        };
         modList.DrawItem += DrawMod;
         modList.MouseMove += delegate(object o, MouseEventArgs e) { modList.Cursor = SwitchUnder(e.Location) >= 0 || SettingsUnder(e.Location) >= 0 ? Cursors.Hand : Cursors.Default; };
         modList.MouseUp += delegate(object o, MouseEventArgs e) { if (e.Button != MouseButtons.Left) return;
@@ -161,6 +168,23 @@ class MainWindow : Form
         refreshMods = new JobButton("Re&fresh", Look.Dark) { Bounds = Ui.R(522, 2, 100, 32) };
         refreshMods.Click += async delegate { await RefreshMods(); };
         installed.Controls.Add(refreshMods);
+
+        // ---- the ones from Steam, on a second sheet in the same place
+        inGame = new Notes("In the game", "No Steam mods yet. Subscribe to one on the Steam Workshop.", installed.Bounds, 58) { Visible = false };
+        showGame = new JobButton("S&team mods", Look.Dark) { Bounds = Ui.R(196, 2, 138, 32) };
+        showMine = new JobButton("&My mods", Look.Dark) { Bounds = Ui.R(196, 2, 138, 32) };
+        steamPage = new JobButton("Open its &page", Look.Dark) { Bounds = Ui.R(346, 2, 164, 32), Enabled = false };
+        refreshGame = new JobButton("Re&fresh", Look.Dark) { Bounds = Ui.R(522, 2, 100, 32) };
+        showGame.Click += delegate { ShowGameMods(true); };
+        showMine.Click += delegate { ShowGameMods(false); };
+        refreshGame.Click += delegate { ReloadGameMods(); };
+        steamPage.Click += delegate { OpenSteamPage(); };
+        inGame.List.DrawItem += DrawGameMod;
+        inGame.List.SelectedIndexChanged += delegate { UpdateState(); };
+        inGame.List.DoubleClick += delegate { OpenSteamPage(); };
+        inGame.Controls.AddRange(new Control[] { showMine, steamPage, refreshGame });
+        installed.Controls.Add(showGame);
+        modsPage.Controls.Add(inGame);
 
         savesPage.Bounds = modsPage.Bounds = Ui.R(0, 188, W, 446);
         // ---- updates
@@ -201,7 +225,8 @@ class MainWindow : Form
     // For pictures of the window.
     public void Pose(string how)
     {
-        if (how == "mods" || how == "mod-updates") modsTab.Checked = true;
+        if (how == "mods" || how == "mod-updates" || how == "steam") modsTab.Checked = true;
+        if (how == "steam") ShowGameMods(true);
         if (how == "mod-updates")
         {
             newerMods.Add(new ModUpdate { Folder = "test-mod", Name = "Test Mod", Release = new Release { Version = new Version(2, 0, 0) } });
@@ -516,7 +541,9 @@ class MainWindow : Form
         status.Show(busy ? note : said != null && savesPage.Visible ? said : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : soon ? "Steam is starting Dirt Town..." : note ?? "Ready. Dirt Town is closed.", gameRunning && !busy && !(said != null && savesPage.Visible));
         bool wait = (gameRunning || soon) && !loaderWarn;
         addMod.Enabled = updateMods.Enabled = ready && mods.GameFound;
-        remove.Enabled = ready && modList.SelectedIndex >= 0;
+        remove.Enabled = ready && modList.SelectedIndex >= 0 && !inGame.Visible;
+        int g = inGame.List.SelectedIndex;
+        steamPage.Enabled = g >= 0 && g < gameMods.Count && gameMods[g].Steam != "";
         showMe.Visible = loaderWarn && !busy;
         showMe.Text = loaderGone ? "Fix it" : "Show me";
         showMe.Enabled = !loaderGone || ready;
@@ -746,6 +773,54 @@ class MainWindow : Form
         friend.Add(new CrewMod { Folder = "big-crew", Name = "Big Crew", Version = "0.1.2", Page = "https://github.com/Hoodedarche0/big-crew" });
         w.Paste(CrewCode.Make(friend));
         return w;
+    }
+
+    // ---- the mods from Steam -------------------------------------------------
+    void ShowGameMods(bool show)
+    {
+        if (show) ReloadGameMods();
+        inGame.Visible = show;
+        installed.Visible = !show;
+        (show ? inGame.List : modList).Focus();
+        UpdateState();
+    }
+
+    void ReloadGameMods()
+    {
+        int keep = inGame.List.SelectedIndex, top = inGame.List.TopIndex;
+        try { gameMods = GameMods.List(); }
+        catch (Exception e) { gameMods = new List<GameMod>(); Say("The game's own mods could not be read.\n\n" + e.Message, MessageBoxIcon.Warning); }
+        inGame.List.BeginUpdate();
+        inGame.List.Items.Clear();
+        foreach (GameMod m in gameMods) inGame.List.Items.Add(m.Name + ", " + m.About);
+        if (keep < gameMods.Count) inGame.List.SelectedIndex = keep;
+        if (top >= 0 && top < gameMods.Count) inGame.List.TopIndex = top;
+        inGame.List.EndUpdate();
+        inGame.List.Visible = gameMods.Count > 0;
+        inGame.Empty.Visible = gameMods.Count == 0;
+        inGame.Heading = "In the game" + (gameMods.Count == 0 ? "" : ": " + gameMods.Count);
+        UpdateState();
+    }
+
+    void DrawGameMod(object sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= gameMods.Count) return;
+        GameMod m = gameMods[e.Index];
+        DrawNote(e, Ui.S(48), 0, m.Name, m.About, m.Trouble != null ? Ui.Rust : Ui.FadedInk);
+        Ui.Wheel(e.Graphics, e.Bounds.X + Ui.S(28), e.Bounds.Y + e.Bounds.Height / 2f, Ui.S(17), 0, m.Trouble == null && !m.Off);
+    }
+
+    // In Steam itself, where it can be unsubscribed. In the browser if that does not work.
+    void OpenSteamPage()
+    {
+        int i = inGame.List.SelectedIndex;
+        if (i < 0 || i >= gameMods.Count || gameMods[i].Steam == "") return;
+        foreach (string link in new[] { "steam://url/CommunityFilePage/" + gameMods[i].Steam, gameMods[i].Page })
+        {
+            try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); return; }
+            catch (System.ComponentModel.Win32Exception) { }
+        }
+        Say("The page could not be opened.\n\n" + gameMods[i].Page, MessageBoxIcon.Warning);
     }
 
     void DrawMod(object sender, DrawItemEventArgs e)

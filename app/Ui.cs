@@ -223,7 +223,8 @@ class Lamp : Control
 // A sheet of job notes with a heading, holding a list.
 class Notes : Panel
 {
-    readonly string heading;
+    string heading;
+    public string Heading { set { heading = value; List.AccessibleName = value; Invalidate(); } }
     public readonly ListBox List = new ListBox();
     public readonly Label Empty = new Label();
 
