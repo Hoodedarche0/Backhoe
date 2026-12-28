@@ -616,7 +616,9 @@ class MainWindow : Form
         {
             string zip = file;
             List<ZipMod> inside = null;
-            if (!await Work("Looking inside the zip...", delegate { inside = ModZip.Look(zip); })) continue;
+            bool other = false;
+            if (!await Work("Looking inside the zip...", delegate { try { inside = ModZip.Look(zip); } catch (OtherModException) { other = true; } })) continue;
+            if (other) { await AddOther(zip); continue; }
             string ask = "Add " + string.Join(", ", inside.Select(m => Named(m.Info))) + "?\n\n";
             foreach (ZipMod z in inside)
             {
@@ -632,6 +634,17 @@ class MainWindow : Form
                 modList.SelectedIndex = modItems.FindIndex(m => m.Folder.Equals(inside[0].Folder, StringComparison.OrdinalIgnoreCase));
             }
         }
+        ReloadMods();
+    }
+
+    async Task AddOther(string zip)
+    {
+        Guest guest = mods.Guest;
+        string ask = "Add " + Path.GetFileNameWithoutExtension(zip) + "?\n\n" +
+            (guest.On ? "It runs through the other loader.\n\n" : "It was made for veilednet's Dirt Town Mod Loader. Backhoe can run that loader for it. It is a free download from github.com/veilednet/DirtTownModLoader, and your Backhoe mods keep working.\n\n") +
+            "Mods are programs that can do anything you can do on this PC. Only add mods from people you trust.";
+        if (MessageBox.Show(this, ask, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        await Work("Adding the mod...", delegate { if (!guest.On) guest.TurnOn(); ModZip.AddOther(zip, mods.ModsFolder); });
         ReloadMods();
     }
 
@@ -680,7 +693,7 @@ class MainWindow : Form
         ModInfo m = modItems[e.Index];
         bool broken = !m.CanSwitch && !m.Works;
         ModUpdate ready = newerMods.FirstOrDefault(u => u.Folder == m.Folder);
-        DrawNote(e, Ui.S(48), m.HasSettings ? Ui.S(188) : m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (ready != null ? ". " + ready.Release.Version + " is ready" : m.Crashed ? ". Turned off after a crash" : ""), broken ? Ui.Rust : Ui.FadedInk);
+        DrawNote(e, Ui.S(48), m.HasSettings ? Ui.S(188) : m.CanSwitch ? Ui.S(88) : 0, m.Name, broken ? m.State : (m.Version == "" ? "Version not given" : "Version " + m.Version) + (m.Guest ? ", runs through the other loader" : "") + (ready != null ? ". " + ready.Release.Version + " is ready" : m.Crashed ? ". Turned off after a crash" : ""), broken ? Ui.Rust : Ui.FadedInk);
         Ui.Wheel(e.Graphics, e.Bounds.X + Ui.S(28), e.Bounds.Y + e.Bounds.Height / 2f, Ui.S(17), 0, m.Works);
         if (!m.CanSwitch) return;
 

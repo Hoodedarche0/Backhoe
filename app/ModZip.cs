@@ -10,6 +10,9 @@ using System.Text.RegularExpressions;
 
 public class ModZipException : Exception { public ModZipException(string m) : base(m) { } }
 
+// A fine mod, but for the other loader.
+public class OtherModException : ModZipException { public OtherModException(string m) : base(m) { } }
+
 public enum ModKind { Ours, Other, Broken }
 
 // One mod found in a zip.
@@ -85,9 +88,42 @@ public static class ModZip
             throw new ModZipException("This zip holds several copies of a mod. Add them one at a time.");
         if (found.Count > 0) return found;
         if (files.Any(f => Path.GetFileName(PathOf(f)).Equals("mod.toml", StringComparison.OrdinalIgnoreCase)))
-            throw new ModZipException("This is a mod for the game's own Mods page or for another mod loader, not for Backhoe.");
-        if (otherLoader) throw new ModZipException("This mod was made for another mod loader, so it cannot work with Backhoe.");
+            throw new OtherModException("This is a mod for the game's own Mods page or for another mod loader.");
+        if (otherLoader) throw new OtherModException("This mod was made for another mod loader.");
         throw new ModZipException("There is no Backhoe mod in this zip.");
+    }
+
+    // The other loader reads zips as they are. Its own checks apply when it does.
+    public static string AddOther(string zip, string modsFolder)
+    {
+        if (SaveStore.GameIsRunning()) throw new ModZipException("Dirt Town is running. Close the game, then add the mod.");
+        try { Look(zip); throw new ModZipException("This is a Backhoe mod."); } catch (OtherModException) { }
+        string name = new string(Path.GetFileNameWithoutExtension(zip).Where(c => c < 128 && (char.IsLetterOrDigit(c) || c == ' ' || c == '-' || c == '_' || c == '.')).ToArray()).Trim(' ', '.', '_');
+        if (name.Length > 60) name = name.Substring(0, 60).Trim(' ', '.', '_');
+        if (name == "" || !IsSafeName(name)) name = "mod";
+        Directory.CreateDirectory(modsFolder);
+        string to = Path.Combine(modsFolder, name + ".zip"), off = Path.Combine(modsFolder, "_" + name + ".zip");
+        if (Path.GetFullPath(zip).Equals(Path.GetFullPath(to), StringComparison.OrdinalIgnoreCase)) return name;
+        ModSettings.Put(to, File.ReadAllBytes(zip));
+        if (File.Exists(off)) File.Delete(off);
+        return name;
+    }
+
+    // The name and version in a zip for the other loader, if it says.
+    public static void ReadOther(string zip, ModInfo m)
+    {
+        try
+        {
+            using (ZipArchive z = ZipFile.OpenRead(zip))
+            {
+                ZipArchiveEntry e = z.Entries.Take(MaxFiles).Where(f => Path.GetFileName(PathOf(f)).Equals("mod.toml", StringComparison.OrdinalIgnoreCase) && f.Length < 65536).OrderBy(f => f.FullName.Length).FirstOrDefault();
+                if (e != null) ModStore.ReadToml(Lines(e), m);
+            }
+        }
+        catch (InvalidDataException) { }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        catch (ModZipException) { }
     }
 
     // Names like .gitignore or __MACOSX are harmless, and are left out when unpacking.

@@ -98,7 +98,7 @@ public class PresetStore
     public PresetPlan Plan(List<CrewMod> wanted)
     {
         var p = new PresetPlan();
-        List<ModInfo> here = mods.List();
+        List<ModInfo> here = mods.List().Where(m => !m.Guest).ToList();     // presets hold Backhoe mods only
         foreach (ModInfo m in here.Where(m => m.CanSwitch))
         {
             CrewMod w = wanted.FirstOrDefault(x => x.Folder.Equals(m.Folder, StringComparison.OrdinalIgnoreCase));

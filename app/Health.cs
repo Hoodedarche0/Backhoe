@@ -37,13 +37,19 @@ public static class Health
 
         if (store.LeftOff()) Bad(list, "Mods are left off, after two crashes in a row.", "The game crashed twice while starting. Turn off the mod you added or changed last, then try again.", "Try the mods again", store.TryAgain);
 
+        Guest guest = store.Guest;
+        if (guest.Crashed) Bad(list, "The other loader crashed the game, so it was turned off.", "The game crashed while it was starting. Mods that need it do nothing.", "Turn it on again", guest.TurnOn);
+        else if (guest.On && guest.Old) Bad(list, "The other loader is not the version this Backhoe goes with.", "Mods that need it may not work. The right one, " + Guest.Version + ", comes from its GitHub page.", "Get the right one", guest.TurnOn);
+        else if (guest.On) list.Add(new HealthItem { Good = true, Text = "Mods made for the other loader can run.", More = "Dirt Town Mod Loader " + Guest.Version + " by veilednet, unchanged.", FixText = "Turn it off", Fix = guest.TurnOff });
+
         List<string> log = store.LastLog();
         foreach (ModInfo m in mods)
         {
             ModInfo mod = m;
+            if (m.Guest) continue;                       // the other loader keeps its own log
             if (m.Folder.StartsWith("_")) continue;      // turned off on purpose
             if (m.Nested) Bad(list, m.Name + " is one folder too deep, so it will not load.", "", "Fix it", delegate { store.MoveUp(mod); });
-            else if (m.OtherLoader) Bad(list, m.Name + " was made for another mod loader.", "Backhoe cannot run it. Setting it aside puts a _ in front of its folder name, and deletes nothing.", "Set it aside", delegate { store.SetAside(mod); });
+            else if (m.OtherLoader) Bad(list, m.Name + " was made for another mod loader.", "Backhoe can run veilednet's loader for it. That is a free download from its GitHub page.", "Turn that on", guest.TurnOn);
             else if (m.Crashed) Bad(list, m.Name + " crashed the game, so it was turned off.", "The game crashed while it was starting. Look for an update, or try it once more.", "Turn it on again", delegate { store.Switch(mod, true); });
             else if (!m.Works && !m.CanSwitch) Bad(list, m.Name + " will not load.", m.State.Replace("Will not load: ", "") + ".", null, null);
             else if (m.Works && !string.IsNullOrEmpty(build) && m.GameBuilds.Count > 0 && !m.GameBuilds.Contains(build))

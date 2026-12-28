@@ -22,7 +22,7 @@ static const char* const kReal[17] = {
 
 // The installer and the app look for this text, so it keeps its name. It tells this loader from another one.
 extern "C" __declspec(dllexport) const char ModLoaderVersion[];
-extern "C" const char ModLoaderVersion[] = "Backhoe Mod Loader 0.16.0";
+extern "C" const char ModLoaderVersion[] = "Backhoe Mod Loader 0.16.9";
 
 // ---- small helpers (the loader uses no C runtime) ---------------------------
 static WCHAR g_mods[MAX_PATH + 8];          // "<game>\mods\"
@@ -182,6 +182,22 @@ static void EndRecord() {
     DeleteFileW(g_start_path);
 }
 
+static bool TurnOff(const WCHAR* name, const char* why, uint32_t length) {
+    WCHAR path[MAX_PATH * 2];
+    if (!Join(path, MAX_PATH * 2, g_mods, name, L"\\disabled")) return false;
+    const HANDLE off = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0);
+    if (off == INVALID_HANDLE_VALUE) return false;
+    DWORD done;
+    WriteFile(off, why, length, &done, 0);
+    CloseHandle(off);
+    return true;
+}
+
+static bool Exists(const WCHAR* name, const WCHAR* file) {
+    WCHAR path[MAX_PATH * 2];
+    return Join(path, MAX_PATH * 2, g_mods, name, file) && GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
+}
+
 // Reads what the last start left, and acts on it. True if mods may run.
 static bool BeginRecord(uint32_t* crashes) {
     *crashes = 0;
@@ -201,21 +217,75 @@ static bool BeginRecord(uint32_t* crashes) {
         return false;
     }
     if (plan.turn_off) {
-        WCHAR name[262], path[MAX_PATH * 2];
+        WCHAR name[262];
         for (int i = 0; i < 262; ++i) name[i] = (WCHAR)g_record.mod[i];
-        if (Join(path, MAX_PATH * 2, g_mods, name, L"\\disabled")) {
-            const HANDLE off = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0);
-            if (off != INVALID_HANDLE_VALUE) {
-                static const char why[] = "crashed: the game crashed while this mod was starting, so Backhoe turned it off.\r\n";
-                DWORD done;
-                WriteFile(off, why, sizeof(why) - 1, &done, 0);
-                CloseHandle(off);
-                Text t; Line((t << name << " was turned off: the game crashed while it was starting.").s);
-            }
-        }
+        static const char why[] = "crashed: the game crashed while this mod was starting, so Backhoe turned it off.\r\n";
+        Text t;
+        if (TurnOff(name, why, sizeof(why) - 1)) Line((t << name << " was turned off: the game crashed while it was starting.").s);
+    }
+    if (plan.guest_off) {
+        static const char why[] = "crashed: the game crashed while the other loader was starting, so Backhoe turned it off.\r\n";
+        if (TurnOff(L".other-loader", why, sizeof(why) - 1)) Line("The other loader was turned off: the game crashed while it was starting.");
     }
     *crashes = plan.crashes;
     return true;
+}
+
+// ---- the other loader ---------------------------------------------------------
+// veilednet's Dirt Town Mod Loader (MIT licence), unchanged, if the person turned it on in the app.
+// Its mods look for these in the version.dll beside the game, so they are passed on. See version.def.
+static HMODULE g_guest;
+template <class F> static F Guest(const char* name) { return g_guest ? (F)(void*)GetProcAddress(g_guest, name) : 0; }
+extern "C" const void* GuestApi(int version) {
+    typedef const void* (*Fn)(int);
+    Fn f = Guest<Fn>("ModLoaderApi"); return f ? f(version) : 0;
+}
+extern "C" float GuestNoticeBottom() {
+    typedef float (*Fn)();
+    Fn f = Guest<Fn>("ModLoaderNoticeBottom"); return f ? f() : 0.0f;
+}
+extern "C" int GuestMachineDisplay(const char* record, char* out, unsigned n) {
+    typedef int (*Fn)(const char*, char*, unsigned);
+    Fn f = Guest<Fn>("ModLoaderMachineDisplay"); return f ? f(record, out, n) : 0;
+}
+
+// Both loaders look in the same folder. mod.toml belongs to the other one, mod.ini to us.
+static bool ForGuest(const WCHAR* name) { return Exists(name, L"\\mod.toml") && !Exists(name, L"\\mod.ini"); }
+
+// Tells the other loader to leave our mods alone. It would count them as its own, and say they are off
+// whenever it does not know the version of the game.
+static void HideOurs() {
+    WCHAR path[MAX_PATH * 2];
+    if (!Join(path, MAX_PATH * 2, g_mods, L"*")) return;
+    WIN32_FIND_DATAW f;
+    HANDLE find = FindFirstFileW(path, &f);
+    if (find == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!(f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || f.cFileName[0] == L'.' || f.cFileName[0] == L'_') continue;
+        if (!Exists(f.cFileName, L"\\mod.ini") || !Join(path, MAX_PATH * 2, g_mods, f.cFileName, L"\\mod.toml")) continue;
+        const HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0);
+        if (h == INVALID_HANDLE_VALUE) continue;            // there already
+        static const char text[] = "# Backhoe runs this mod. This keeps the other mod loader from loading it too.\r\nenabled = false\r\n";
+        DWORD done;
+        WriteFile(h, text, sizeof(text) - 1, &done, 0);
+        CloseHandle(h);
+    } while (FindNextFileW(find, &f));
+    FindClose(find);
+}
+
+static void StartGuest(uint32_t crashes) {
+    if (!Exists(L".other-loader", L"\\dtml.dll")) return;
+    if (Exists(L".other-loader", L"\\disabled")) { Line("The other loader is turned off."); return; }
+    WCHAR path[MAX_PATH * 2];
+    if (!Join(path, MAX_PATH * 2, g_mods, L".other-loader\\dtml.dll")) return;
+    HideOurs();
+    WriteRecord(START_GUEST, L"", crashes);
+    DWORD mode = 0;
+    SetThreadErrorMode(SEM_FAILCRITICALERRORS, &mode);
+    g_guest = LoadLibraryExW(path, 0, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    SetThreadErrorMode(mode, 0);
+    if (g_guest) ++g_loaded;
+    Line(g_guest ? "The other loader is started. It keeps its own log, modloader.log." : "The other loader could not be started. Turn it off and on again in Backhoe.");
 }
 
 // ---- startup ----------------------------------------------------------------
@@ -240,6 +310,7 @@ static void LoadMod(const WCHAR* name, uint32_t crashes) {
     if (!Join(path, MAX_PATH * 2, g_mods, name, L"\\", name) || !Join(path, MAX_PATH * 2, path, L".dll")) return;
     if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;   // not a mod for this loader
     Text t; t << name;
+    if (ForGuest(name)) { Line((t << (g_guest ? ": left to the other loader" : ": is for the other loader, which is not on")).s); return; }
     WCHAR ini[MAX_PATH * 2], version[32];
     if (Join(ini, MAX_PATH * 2, g_mods, name, L"\\mod.ini") &&
         GetPrivateProfileStringW(L"mod", L"version", L"", version, 32, ini)) t << " " << version;
@@ -270,16 +341,27 @@ static void LoadMod(const WCHAR* name, uint32_t crashes) {
     Line((t << (init(&g_api) ? "active" : "loaded but not active, see the lines above")).s);
 }
 
-static DWORD WINAPI Start(LPVOID) {
+static uint32_t g_crashes;
+static bool g_mods_may_run;
+
+// The other loader replaces game files, so it has to be in before the game reads its first one. That
+// means inside DllMain, so this part uses nothing but kernel32.
+static void Prepare() {
     WCHAR path[MAX_PATH * 2];
     if (Join(path, MAX_PATH * 2, g_mods, L"mod-loader.log"))
         g_log = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     Text title; Line((title << "Backhoe Mod Manager " << ModLoaderVersion + sizeof("Backhoe Mod Loader ") - 1).s);
-    if (!ReadImage()) { Line("The game's code section was not found. No mods loaded."); return 0; }
+    if (!ReadImage()) { Line("The game's code section was not found. No mods loaded."); return; }
     Text t; Line((t << "Game build: " << (g_build[0] ? g_build : "not recognised")).s);
 
-    uint32_t crashes;
-    if (!BeginRecord(&crashes)) return 0;
+    g_mods_may_run = BeginRecord(&g_crashes);
+    if (g_mods_may_run) StartGuest(g_crashes);
+}
+
+static DWORD WINAPI Start(LPVOID) {
+    if (!g_mods_may_run) return 0;
+    WCHAR path[MAX_PATH * 2];
+    const uint32_t crashes = g_crashes;
     if (!Join(path, MAX_PATH * 2, g_mods, L"*")) return 0;
     WIN32_FIND_DATAW f;
     HANDLE find = FindFirstFileW(path, &f);
@@ -320,6 +402,7 @@ extern "C" BOOL WINAPI DllMain(HINSTANCE self, DWORD why, LPVOID) {
     path[cut] = 0;
     if (!Join(g_mods, MAX_PATH + 8, path, L"mods\\")) return TRUE;
 
+    Prepare();
     // Mods load on a separate thread: loading DLLs inside DllMain can deadlock.
     HANDLE th = CreateThread(0, 0, Start, 0, 0, 0);
     if (th) CloseHandle(th);

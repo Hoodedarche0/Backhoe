@@ -543,11 +543,57 @@ $l | ForEach-Object { Write-Host "    $_" }
 Check 'the list has names and versions' ($l -contains '- Test Mod 1.2.3' -and $l -contains '- More Dynamite 0.0.1')
 Check 'and where to get them' ($l -contains '  https://github.com/Hoodedarche0/more-dynamite/releases')
 Check 'but not a mod for another loader, or one that is off' (@($l -like '*roadroller*').Count -eq 0 -and @($l -like '*turned-off*').Count -eq 0)
-Check 'the health check explains the one for another loader' (@((Health) -like 'problem|roadroller was made for another mod loader*Set it aside').Count -eq 1)
-Health 'fix' | Out-Null
-Check 'and can set it aside' ((Test-Path "$game\mods\_roadroller\roadroller.dll") -and -not (Test-Path "$game\mods\roadroller"))
-Remove-Item "$game\mods\_roadroller" -Recurse
+Check 'the health check explains the one for another loader' (@((Health) -like 'problem|roadroller was made for another mod loader*Turn that on').Count -eq 1)
+Remove-Item "$game\mods\roadroller", "$game\mods\more-dynamite" -Recurse
 if (Test-Path "$game\mods\nested") { Remove-Item "$game\mods\nested" -Recurse }
+
+# ---- The other loader as a part of Backhoe. This downloads the real one.
+$guest = "$game\mods\.other-loader"
+Set-Content "$game\mods\test-mod\config.ini" "[settings]`r`nlimit = 7"
+New-Item "$game\mods\their-mod" -ItemType Directory | Out-Null
+Set-Content "$game\mods\their-mod\mod.toml" "name = `"Their mod`"`nversion = `"1.5`"`n[[site_edit]]`nfile = `"machines/dirtbike.toml`"`nfind = `"mass = 190`"`nreplace = `"mass = 180`""
+function ListMods { Run $app "--list-mods `"$answer`"" | Out-Null; $l = Get-Content $answer; $l | ForEach-Object { Write-Host "    $_" }; return $l }
+Check 'without it, its mod is explained' ((ListMods) -like 'their-mod|Their mod|1.5|Will not load*' -and (Play) -eq 7)
+Check 'it can be turned on' ((Run $app '--other-loader on') -eq 0 -and (Test-Path "$guest\dtml.dll") -and (Get-Content "$guest\LICENSES.txt" -Raw) -like '*MIT License*')
+Check 'with its machine menu off' ((Get-Content "$game\mod_configs\mod_loader.ini" -Raw) -like '*spawner = false*')
+foreach ($i in 1..4) { $r = Play; Check "both loaders run, start $i, answer $r" ($r -eq 7) }
+$ours = Log
+$theirs = Get-Content "$game\mods\modloader.log"
+$theirs | ForEach-Object { Write-Host "    $_" }
+Check 'ours says so' (@($ours -like 'The other loader is started*').Count -eq 1 -and @($ours -like 'test-mod*: active').Count -eq 1)
+Check 'theirs is told to leave our mod alone' (@($theirs -like '*test-mod*enabled = false*').Count -eq 1 -and @($theirs -like 'ready test-mod').Count -eq 0)
+Check 'and finds its own' (@($theirs -like '*their-mod*').Count -ge 1)
+Check 'it is still off in its menu' (@($theirs -like '*spawner off*').Count -ge 1 -or @($theirs -like '*spawner false*').Count -ge 1)
+Check 'nothing is left behind' (-not (Test-Path $record))
+Check 'its mod is on in the list' (@((ListMods) -like 'their-mod|Their mod|1.5|On, through*').Count -eq 1)
+Check 'and can be turned off' ((Run $app '--mod-off their-mod') -eq 0 -and (Test-Path "$game\mods\_their-mod") -and @((ListMods) -like '_their-mod|Their mod|1.5|Off').Count -eq 1)
+Check 'and on again' ((Run $app '--mod-on _their-mod') -eq 0 -and (Test-Path "$game\mods\their-mod"))
+Run $app "--crew-code `"$code`"" | Out-Null
+Check 'a crew code holds our mods only' (@((CompareCode) -like '*Their mod*').Count -eq 0)
+$make = Join-Path $env:TEMP 'their zip'
+New-Item $make -ItemType Directory -Force | Out-Null
+Set-Content "$make\mod.toml" "name = `"Zipped`"`nversion = `"2.0`""
+Compress-Archive "$make\*" "$env:TEMP\Their Zip (1).zip" -Force
+Check 'its zips can be added' ((Run $app "--add-other `"$env:TEMP\Their Zip (1).zip`"") -eq 0 -and @((ListMods) -like 'Their Zip 1.zip|Zipped|2.0|On, through*').Count -eq 1)
+Check 'turned off' ((Run $app '--mod-off "Their Zip 1.zip"') -eq 0 -and (Test-Path "$game\mods\_Their Zip 1.zip"))
+Check 'and removed' ((Run $app '--remove-mod "_Their Zip 1.zip"') -eq 0 -and -not (Test-Path "$game\mods\_Their Zip 1.zip"))
+Check 'our own zips are not taken for theirs' ((Run $app "--add-other `"$json`"") -eq 1)
+
+# A crash while it starts, as the loader would find it the next time.
+$b = New-Object byte[] 536
+[Text.Encoding]::Unicode.GetBytes('BHS10G').CopyTo($b, 0)
+[IO.File]::WriteAllBytes($record, $b)
+Check 'if it crashes the game, it is off the next time' ((Play) -eq 7 -and (Get-Content "$guest\disabled") -like 'crashed:*' -and @((Log) -like 'The other loader is turned off.').Count -eq 1)
+Check 'and the health check says so' (@((Health) -like 'problem|The other loader crashed*Turn it on again').Count -eq 1)
+Health 'fix' | Out-Null
+Check 'and can turn it on again' (-not (Test-Path "$guest\disabled") -and (Play) -eq 7 -and @((Log) -like 'The other loader is started*').Count -eq 1)
+[IO.File]::WriteAllText("$guest\dtml.dll", 'not a program')
+Check 'a damaged one does not stop the game' ((Play) -eq 7 -and @((Log) -like 'The other loader could not be started*').Count -eq 1)
+Check 'the health check sees it is the wrong file' (@((Health) -like 'problem|The other loader is not the version*').Count -eq 1)
+Health 'fix' | Out-Null
+Check 'and gets the right one' ((Get-Item "$guest\dtml.dll").Length -gt 1000000 -and (Play) -eq 7)
+Check 'it can be turned off' ((Run $app '--other-loader off') -eq 0 -and (Play) -eq 7 -and @((Log) -like 'The other loader is turned off.').Count -eq 1)
+Remove-Item "$game\mods\their-mod" -Recurse
 New-Item "$game\mods\nested\nested" -ItemType Directory | Out-Null
 Set-Content "$game\mods\nested\nested\nested.dll" 'x'
 

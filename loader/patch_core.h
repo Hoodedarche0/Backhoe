@@ -75,6 +75,7 @@ inline bool CallPatch(uint32_t call_rva, uint32_t target_rva, const uint8_t* ima
 enum StartPhase : uint16_t {
     START_LOADING = 'L',    // the mod in `mod` is being started
     START_WATCHING = 'W',   // all mods are started, and the game has not run for long yet
+    START_GUEST = 'G',      // the other loader is being started
     START_WITHOUT = 'S'     // mods are left off until the person asks to try them again
 };
 struct StartRecord {
@@ -84,16 +85,17 @@ struct StartRecord {
     char16_t mod[262];      // the folder name, then zeros
 };
 
-struct StartPlan { bool turn_off; bool without; uint32_t crashes; };
+struct StartPlan { bool turn_off; bool without; uint32_t crashes; bool guest_off; };
 
 // What the last start says about this one. size: how much of the file could be read.
 inline StartPlan PlanStart(const StartRecord& r, uint32_t size) {
-    StartPlan p = { false, false, 0 };
+    StartPlan p = { false, false, 0, false };
     static const char mark[] = "BHS1";
     if (size != sizeof(r)) return p;
     for (int i = 0; i < 4; ++i) if (r.mark[i] != (char16_t)mark[i]) return p;
     if (r.crashes < '0' || r.crashes > '9') return p;
     if (r.phase == START_WITHOUT) { p.without = true; return p; }
+    if (r.phase == START_GUEST) { p.guest_off = true; return p; }
     if (r.phase == START_WATCHING) {
         p.crashes = (uint32_t)(r.crashes - '0') + 1;
         p.without = p.crashes >= 2;

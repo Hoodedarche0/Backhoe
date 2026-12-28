@@ -46,6 +46,8 @@ int main() {
     r.crashes = '1'; CHECK(PlanStart(r, sizeof r).crashes == 2 && PlanStart(r, sizeof r).without);
     r.crashes = 'x'; CHECK(!PlanStart(r, sizeof r).without);
     r.crashes = '0'; r.phase = START_WITHOUT; CHECK(PlanStart(r, sizeof r).without);
+    r.phase = START_GUEST; CHECK(PlanStart(r, sizeof r).guest_off && !PlanStart(r, sizeof r).turn_off && !PlanStart(r, sizeof r).without);
+    r.phase = START_WITHOUT;
     r.mark[0] = 'X'; CHECK(!PlanStart(r, sizeof r).without);
     puts("core tests passed");
 }

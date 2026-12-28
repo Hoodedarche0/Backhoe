@@ -14,7 +14,8 @@ public class ModInfo
     public bool Crashed;     // the loader turned it off, because the game crashed while it was starting
     public bool Nested;      // it is one folder too deep
     public bool HasSettings; // it has settings that can be changed here
-    public bool OtherLoader; // it is a real mod, but not for Backhoe
+    public bool OtherLoader; // it is a real mod, but made for the other loader
+    public bool Guest;       // and the other loader is on, so it can run
     public List<string> GameBuilds = new List<string>();   // the game versions it says it is for, if it says
 }
 
@@ -32,6 +33,7 @@ public class ModStore
     }
 
     public bool GameFound { get { return !string.IsNullOrEmpty(game) && File.Exists(Path.Combine(game, "dirttown.exe")); } }
+    public Guest Guest { get { return new Guest(game); } }
     public string ModsFolder { get { return Path.Combine(game, "mods"); } }
 
     // "0.6.0", "" if another loader's version.dll is there, or null if there is none.
@@ -55,13 +57,22 @@ public class ModStore
     {
         var list = new List<ModInfo>();
         if (!GameFound || !Directory.Exists(ModsFolder)) return list;
+        bool guest = Guest.On;
         foreach (string dir in Directory.GetDirectories(ModsFolder))
         {
             string folder = Path.GetFileName(dir);
             if (folder.StartsWith(".")) continue;
+            ModInfo other = guest ? OtherMod(dir, folder) : null;
+            if (other != null) { list.Add(other); continue; }
             var m = new ModInfo { Folder = folder, Name = folder, Version = "" };
             ReadDetails(ReadIni(Path.Combine(dir, "mod.ini")), m);
             if (folder.StartsWith("_")) m.State = "Off, because the folder name starts with _";
+            else if (File.Exists(Path.Combine(dir, "mod.toml")) && !File.Exists(Path.Combine(dir, "mod.ini")))
+            {
+                m.OtherLoader = true;
+                m.State = "Will not load: it was made for another mod loader";
+                ReadToml(ReadIni(Path.Combine(dir, "mod.toml")), m);
+            }
             else if (File.Exists(Path.Combine(dir, folder + ".dll")))
             {
                 string mark = Path.Combine(dir, "disabled");
@@ -86,11 +97,54 @@ public class ModStore
             m.HasSettings = m.CanSwitch && ModSettings.Any(dir);
             list.Add(m);
         }
+        // The other loader also takes zips as they are.
+        foreach (string zip in Directory.GetFiles(ModsFolder, "*.zip"))
+        {
+            string file = Path.GetFileName(zip);
+            bool off = file.StartsWith("_");
+            var m = new ModInfo { Folder = file, Name = Path.GetFileNameWithoutExtension(file).TrimStart('_'), Version = "", OtherLoader = true, Works = guest && !off, CanSwitch = guest, Guest = guest };
+            ModZip.ReadOther(zip, m);
+            m.State = !guest ? "Will not load: it was made for another mod loader" : off ? "Off" : "On, through the other loader";
+            list.Add(m);
+        }
         return list.OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     // Reading a mod's DLL takes a moment, and the list is made often.
     static readonly Dictionary<string, ModKind> kinds = new Dictionary<string, ModKind>();
+    // A folder that the other loader runs, or null. A _ in front of the name turns it off.
+    static ModInfo OtherMod(string dir, string folder)
+    {
+        bool off = folder.StartsWith("_");
+        string name = folder.TrimStart('_');
+        if (name == "" || File.Exists(Path.Combine(dir, "mod.ini"))) return null;
+        bool toml = File.Exists(Path.Combine(dir, "mod.toml"));
+        if (!toml && !Directory.GetFiles(dir, "*.dll").Any(d => KindOf(d) == ModKind.Other)) return null;
+        if (!toml && Directory.GetFiles(dir, "*.dll").Any(d => KindOf(d) == ModKind.Ours)) return null;
+        var m = new ModInfo { Folder = folder, Name = name, Version = "", OtherLoader = true, Guest = true, Works = !off, CanSwitch = true, State = off ? "Off" : "On, through the other loader" };
+        ReadToml(ReadIni(Path.Combine(dir, "mod.toml")), m);
+        return m;
+    }
+
+    // Only the name and version, which are at the top of the file.
+    public static void ReadToml(IEnumerable<string> lines, ModInfo m)
+    {
+        foreach (string raw in lines)
+        {
+            string line = raw.Trim().TrimStart('\uFEFF');
+            if (line.StartsWith("[[")) break;
+            int eq = line.IndexOf('=');
+            if (eq < 1 || line.StartsWith("#")) continue;
+            string key = line.Substring(0, eq).Trim(), v = line.Substring(eq + 1).Trim();
+            if (v.Length < 2 || v[0] != '"') continue;
+            int end = v.IndexOf('"', 1);
+            if (end < 2) continue;
+            v = Short(v.Substring(1, end - 1));
+            if (key == "name") m.Name = v;
+            if (key == "version") m.Version = v;
+        }
+    }
+
     static ModKind KindOf(string dll)
     {
         try
@@ -113,6 +167,15 @@ public class ModStore
     {
         ModInfo now = List().FirstOrDefault(m => m.Folder == mod.Folder);
         if (now == null || !now.CanSwitch) throw new IOException("This mod has changed or is gone. Look at the list again.");
+        if (now.Guest)
+        {
+            string from = Path.Combine(ModsFolder, now.Folder), to = Path.Combine(ModsFolder, on ? now.Folder.TrimStart('_') : "_" + now.Folder);
+            if (now.Works == on) return;
+            if (SaveStore.GameIsRunning()) throw new IOException("Dirt Town is running. Close the game first.");
+            if (File.Exists(to) || Directory.Exists(to)) throw new IOException("There is already one called " + Path.GetFileName(to) + ".");
+            if (File.Exists(from)) File.Move(from, to); else Directory.Move(from, to);
+            return;
+        }
         string mark = Path.Combine(ModsFolder, now.Folder, "disabled");
         if (!on) { if (!File.Exists(mark)) File.WriteAllText(mark, ""); return; }
         if (!File.Exists(mark)) return;
@@ -124,7 +187,7 @@ public class ModStore
     public void SetAside(ModInfo mod)
     {
         ModInfo now = List().FirstOrDefault(m => m.Folder == mod.Folder);
-        if (now == null || !now.OtherLoader) throw new IOException("This mod has changed or is gone. Look at the list again.");
+        if (now == null || !now.OtherLoader || !Directory.Exists(Path.Combine(ModsFolder, now.Folder))) throw new IOException("This mod has changed or is gone. Look at the list again.");
         Directory.Move(Path.Combine(ModsFolder, now.Folder), Path.Combine(ModsFolder, "_" + now.Folder));
     }
 
@@ -149,7 +212,7 @@ public class ModStore
     public List<CrewMod> Now()
     {
         var now = new List<CrewMod>();
-        foreach (ModInfo m in List().Where(m => m.Works))
+        foreach (ModInfo m in List().Where(m => m.Works && !m.Guest))
         {
             var c = new CrewMod { Folder = m.Folder, Name = m.Name, Version = m.Version, Page = ModUpdates.PageOf(m) };
             foreach (Setting s in Settings(m.Folder)) if (s.Value != "") c.Settings[s.Key] = s.Value;
@@ -238,6 +301,11 @@ public class ModStore
         if (now == null) throw new IOException("This mod is already gone.");
         if (SaveStore.GameIsRunning()) throw new IOException("Dirt Town is running. Close the game first.");
         string dir = Path.Combine(ModsFolder, now.Folder);
+        if (File.Exists(dir))
+        {
+            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(dir, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            return;
+        }
         if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) throw new IOException("Its folder is a link to another place, so it was left alone.");
         Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(dir, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
     }

@@ -22,7 +22,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Backhoe Mod Manager")]
 [assembly: AssemblyProduct("Backhoe Mod Manager")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.16.0.0")]
+[assembly: AssemblyVersion("0.16.9.0")]
 
 static class Program
 {
@@ -151,6 +151,8 @@ static class Program
             return 0;
         }
         // What Refresh would say, compared with the last time this ran with the same file.
+        if (args[0] == "--other-loader" && args.Length == 2) { Guest g = new ModStore().Guest; if (args[1] == "on") g.TurnOn(); else g.TurnOff(); return 0; }
+        if (args[0] == "--add-other" && args.Length == 2) { ModZip.AddOther(args[1], new ModStore().ModsFolder); return 0; }
         if (args[0] == "--repair") { new ModStore().Repair(); return 0; }
         if (args[0] == "--changes" && args.Length == 4)
         {
@@ -210,7 +212,7 @@ static class Program
             var mods = new ModStore();
             string build = mods.GameFound ? mods.GameBuild() : null;
             Func<List<HealthItem>> look = () => Health.Check(mods, mods.List(), build, Updater.Current, null);
-            if (args.Length > 2) foreach (HealthItem i in look()) if (i.Fix != null) i.Fix();
+            if (args.Length > 2) foreach (HealthItem i in look()) if (!i.Good && i.Fix != null) i.Fix();
             File.WriteAllLines(args[1], look().Select(i => (i.Good ? "ok|" : "problem|") + i.Text + "|" + i.More + "|" + i.FixText));
             return 0;
         }

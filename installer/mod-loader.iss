@@ -4,7 +4,7 @@
 #define LoaderName "Backhoe Mod Loader"
 ; Its name until 0.8.0. The program folder and registry key keep it, so upgrades and uninstalling stay simple.
 #define OldName "Mod Loader for Dirt Town"
-#define AppVersion "0.16.0"
+#define AppVersion "0.16.9"
 
 [Setup]
 AppId={{6C1C6E0B-6D0F-4C7E-9B0E-5C0A7B5D2F41}
@@ -93,6 +93,7 @@ Filename: "{localappdata}\Programs\{#OldName}\Backhoe.exe"; Flags: nowait; Check
 [UninstallDelete]
 Type: files; Name: "{app}\mods\mod-loader.log"
 Type: files; Name: "{app}\mods\mod-loader.starting"
+Type: filesandordirs; Name: "{app}\mods\.other-loader"
 Type: dirifempty; Name: "{app}\mods"
 
 [Code]
