@@ -76,21 +76,29 @@
 
 ## Next: 0.19.0
 
-- [ ] **Our own F10 machine menu**, as a separate mod. veilednet (Dirt Town Mod Loader) and Strxggle (Vehicle Spawn Menu) both gave full permission to use their mods and data, on December 28 2026, and ask for credit
-  - Name both in the mod's list entry, its README, its licence notes and its release notes
-  - Public game version only at first. Stays off when the other loader's F10 menu is on
+- [ ] **Missing mods:** some mods need another one, such as Concrete and Asphalt, which needs Hand Tools. Say which one is missing or off
+- [ ] **Settings for the other loader's mods,** in the same Settings window
+- [ ] **Newer other loader:** 4.1.9 instead of 4.1.7
 - [ ] **Clash warnings:** say when two mods are known not to work together
-- [ ] **Share the other loader's mods too:** name them in the crew code, with a link to each page. Never the files
 - [ ] **Turn all mods on or off**
 - [ ] **Report a problem:** one button that makes a zip with the loader log, the mod list and the game version. No names and no Steam IDs
-- [ ] **Play with a preset:** pick one beside the Play button
-- [ ] **Name your backups**
-- [ ] **Go back a version:** keep the last copy of each mod, in case an update misbehaves
 
 ## 0.20.0: how it looks
 
 - [ ] A pass over the colours, the theme and the layout of the whole app (asked for on December 28 2026)
   - **The dirt theme stays.** It is key to the game. This pass makes it better, it does not replace it
+
+## 0.21.0
+
+- [ ] **Our own F10 machine menu**, as a separate mod. veilednet (Dirt Town Mod Loader) and Strxggle (Vehicle Spawn Menu) both gave full permission to use their mods and data, on December 28 2026, and ask for credit
+  - Name both in the mod's list entry, its README, its licence notes and its release notes
+  - Public game version only at first. Stays off when the other loader's F10 menu is on
+- [ ] **Share the other loader's mods too:** name them in the crew code, with a link to each page. Never the files
+- [ ] **Play with a preset:** pick one beside the Play button
+- [ ] **Name your backups**
+- [ ] **Go back a version:** keep the last copy of each mod, in case an update misbehaves
+- [ ] Say which mods do nothing with friends, and warn when sharing mods with a crew
+- [ ] List Hand Tools, Concrete and Asphalt, Extended Toolbelt, Burn Piles and Rock Shotgun in Discover
 
 ## After that
 
