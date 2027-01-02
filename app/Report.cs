@@ -35,7 +35,8 @@ public static class Report
         catch (Exception) { }
         s.AppendLine("Backhoe " + app + ", loader " + (mods.LoaderVersion() ?? "missing") + ", other loader " + (!mods.Guest.Installed ? "not here" : (mods.Guest.Old ? "another version than " : "") + Guest.Version + (mods.Guest.On ? ", on" : ", off")));
         s.AppendLine("Dirt Town " + (string.IsNullOrEmpty(build) ? "not recognised" : build));
-        s.AppendLine(name + ", build " + number);
+        int n;     // Windows 11 still calls itself 10 here
+        s.AppendLine((int.TryParse(number as string, out n) && n >= 22000 ? (name as string ?? "").Replace("Windows 10", "Windows 11") : name) + ", build " + number);
         s.AppendLine().AppendLine("MODS");
         foreach (ModInfo m in mods.List()) s.AppendLine("- " + m.Name + (m.Version == "" ? "" : " " + m.Version) + " [" + m.Folder + "]: " + m.State);
         s.AppendLine().AppendLine("IN THE GAME");
