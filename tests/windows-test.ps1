@@ -741,10 +741,12 @@ Run $app '--mod-off top-mod' | Out-Null
 $was = (ListMods) -join "`n"
 Check 'all mods can be turned off' ((Run $app '--all-mods off') -eq 0 -and (Play) -eq 4 -and @((ListMods) -like '*|On*').Count -eq 0)
 Check 'and back to how they were' ((Run $app '--all-mods on') -eq 0 -and (Play) -eq 7 -and ((ListMods) -join "`n") -eq $was)
+Set-Content "$game\mods\test-mod\config.ini" "[settings]`r`nlimit = 4"      # it stays open longer with this
 $playing = Start-Process "$game\dirttown.exe" -PassThru
 Start-Sleep 1
 Check 'not while the game runs' ((Run $app '--all-mods off') -eq 1 -and ((ListMods) -join "`n") -eq $was)
 $playing.WaitForExit()
+Set-Content "$game\mods\test-mod\config.ini" "[settings]`r`nlimit = 7"
 
 # ---- A report to send along with a question.
 $report = Join-Path $env:TEMP 'report.zip'
