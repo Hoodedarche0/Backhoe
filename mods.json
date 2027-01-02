@@ -2,7 +2,7 @@
   "about": "The list behind Discover in Backhoe. A mod can have \"tags\", and \"file\" with \"sha256\": the exact zip, on its maker's own GitHub page, that Backhoe may add with one click. Without those Backhoe opens its page.",
   "mods": [
     { "id": "big-crew", "name": "Big Crew", "by": "StressfulGengar", "about": "Host co-op for up to 8 players instead of 4.", "page": "https://github.com/Hoodedarche0/big-crew", "tags": ["co-op"] },
-    { "id": "more-dynamite", "name": "More Dynamite", "by": "StressfulGengar", "about": "Load more than 3 charges at once. You pick how many, up to 99.", "page": "https://github.com/Hoodedarche0/more-dynamite", "tags": ["blasting"] },
+    { "id": "more-dynamite", "name": "Powder Monkey", "by": "StressfulGengar", "about": "Load more than 3 charges at once, up to 99, and set the time between them. It was called More Dynamite.", "page": "https://github.com/Hoodedarche0/more-dynamite", "tags": ["blasting"] },
     { "id": "drill-depth", "name": "Drill Depth", "by": "StressfulGengar", "about": "Shows how deep the hole is while you drill.", "page": "https://github.com/Hoodedarche0/drill-depth", "tags": ["blasting"] },
     { "id": "roadzilla", "name": "ROADZILLA", "by": "SoL0moon", "about": "One machine that mills the ground and lays a finished road behind it.", "page": "https://github.com/SoL0moon/ROADZILLA", "loader": true, "tags": ["machine", "roads"] },
     { "id": "gravel_layer", "name": "Road Layer RL-560", "by": "Barsou", "about": "A truck that spreads gravel or asphalt and rolls it flat.", "page": "https://www.nexusmods.com/dirttown/mods/671", "loader": true, "tags": ["machine", "roads"] },

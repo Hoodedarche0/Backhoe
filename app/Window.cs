@@ -235,7 +235,7 @@ class MainWindow : Form
             ReloadMods();
         }
         if (how == "no-loader") { modsTab.Checked = true; loaderNote = "Another mod loader took Backhoe's place."; loaderWarn = loaderGone = true; UpdateState(); }
-        if (how == "refresh") { modsTab.Checked = true; Tell("New: Big Crew. Changed: More Dynamite."); }
+        if (how == "refresh") { modsTab.Checked = true; Tell("New: Big Crew. Changed: Powder Monkey."); }
         if (how == "starting") { starting = DateTime.UtcNow; UpdateState(); }
         if (how == "update") { newer = new Release { Version = new Version(1, 0, 0) }; ShowVersion(""); }
         if (how == "busy") { busy = true; note = "Backing up your saves..."; wheelAt = 120; UpdateState(); Refresh(); }

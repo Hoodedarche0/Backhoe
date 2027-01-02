@@ -67,7 +67,7 @@ Mods are programs with full access to your files. Only add ones you trust, and d
 
 Flip the switch next to a mod to turn it on or off. It counts from the next time the game starts.
 
-Click **Settings** on a mod to change how it works, such as the number of charges in More Dynamite. Mods without settings do not have the button. Changes count the next time the game starts.
+Click **Settings** on a mod to change how it works, such as the number of charges in Powder Monkey. Mods without settings do not have the button. Changes count the next time the game starts.
 
 Click **Steam mods** to see the mods and maps you have from the Steam Workshop, and why the game is not using one. Backhoe never changes those. **Open its page** opens one in Steam.
 
@@ -102,7 +102,7 @@ Dirt Town\
 Some mods, such as Big Crew, need everyone in the session to have them. Click **Share mods**:
 
 - **Copy list** or **Save list** makes a list to read, with the name, version and download page of each mod you have on.
-- **Copy crew code** makes a short code. Friends paste it into the same window and click **Compare** to see which mods are missing, turned off, or different from yours. **Get** then adds missing or older copies of Big Crew, Drill Depth and More Dynamite. Other mods they add themselves. **Use their settings** copies your settings for the mods you both have, after asking.
+- **Copy crew code** makes a short code. Friends paste it into the same window and click **Compare** to see which mods are missing, turned off, or different from yours. **Get** then adds missing or older copies of Big Crew, Drill Depth and Powder Monkey. Other mods they add themselves. **Use their settings** copies your settings for the mods you both have, after asking.
 
 Neither holds anything about you or your PC. Comparing a code never downloads or changes anything by itself.
 
