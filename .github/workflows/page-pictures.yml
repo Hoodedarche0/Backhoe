@@ -1,0 +1,20 @@
+name: page pictures
+on:
+  push:
+    branches: [page-pictures]
+permissions:
+  contents: read
+jobs:
+  pictures:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: python build.py --test
+      - run: ./app/build.ps1
+      - run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q installer\mod-loader.iss
+          if ($LASTEXITCODE) { exit 1 }
+      - run: ./tests/page-pictures.ps1
