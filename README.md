@@ -69,6 +69,8 @@ Flip the switch next to a mod to turn it on or off. It counts from the next time
 
 Click **Settings** on a mod to change how it works, such as the number of charges in More Dynamite. Mods without settings do not have the button. Changes count the next time the game starts.
 
+Click **Steam mods** to see the mods and maps you have from the Steam Workshop, and why the game is not using one. Backhoe never changes those. **Open its page** opens one in Steam.
+
 **Presets** saves the mods that are on, with their settings, under a name, so you can switch between a solo set and a crew set. Using a preset never installs or removes a mod.
 
 **Refresh**, or F5, looks again and tells you what changed. On the Mods tab it also checks for updates. On the Saves tab it also says whether your saves are newer than your last backup.

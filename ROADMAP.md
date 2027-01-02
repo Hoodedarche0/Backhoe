@@ -40,6 +40,18 @@
   - Send each public release to Microsoft for review at https://www.microsoft.com/wdsi/filesubmission, as the software developer. It needs a Microsoft account
   - Every GitHub build is scanned with Defender, so a detection shows up before friends see it
 
+## Done in 0.18.0
+
+- [x] **Get mods:** a list with a search box, read from `mods.json` in this repository, so a mod can be listed without a new Backhoe. Ours are added with one click. Others open their own page: only their authors hand out their files
+- [x] **Discover:** grow Get mods into a place where anyone's mod can be listed (asked for on December 28 2026)
+  - Each mod shows its maker, what it does, tags and how often it was downloaded, with a search box and an install or on/off button
+  - A mod maker asks for a place with a form on this GitHub page. Nothing is listed until it was looked at
+  - Files stay with their maker. One click installs only from a maker's own GitHub release, and only the exact file that was looked at (its SHA-256 is in the list). Others open their page
+  - The sidebar look (Discover, Library, Settings) comes with 0.20.0
+- [x] **Steam mods on the Mods tab:** a second sheet with the mods the game looks after by itself, from the Workshop and its own mods folder, with their state in the game. To look at only (asked for on December 28 2026)
+- [x] **Say why a zip will not work**, before it is added, and why the game refused a machine (asked for on December 28 2026)
+- [x] The Health check points out two F10 menus, and picks one with a click
+
 ## Done in 0.17.0
 
 - [x] Runs mods made for veilednet's Dirt Town Mod Loader, by starting it, unchanged, as a part of Backhoe. ROADZILLA, F10 and our three mods ran together in the real game on December 27 2026
@@ -62,19 +74,11 @@
 - [x] What is new, before updating
 - [x] A warning on Play when the game was updated and the mods were not
 
-## Next: 0.18.0
+## Next: 0.19.0
 
 - [ ] **Our own F10 machine menu**, as a separate mod. veilednet (Dirt Town Mod Loader) and Strxggle (Vehicle Spawn Menu) both gave full permission to use their mods and data, on December 28 2026, and ask for credit
   - Name both in the mod's list entry, its README, its licence notes and its release notes
   - Public game version only at first. Stays off when the other loader's F10 menu is on
-- [x] **Get mods:** a list with a search box, read from `mods.json` in this repository, so a mod can be listed without a new Backhoe. Ours are added with one click. Others open their own page: only their authors hand out their files
-- [x] **Discover:** grow Get mods into a place where anyone's mod can be listed (asked for on December 28 2026)
-  - Each mod shows its maker, what it does, tags and how often it was downloaded, with a search box and an install or on/off button
-  - A mod maker asks for a place with a form on this GitHub page. Nothing is listed until it was looked at
-  - Files stay with their maker. One click installs only from a maker's own GitHub release, and only the exact file that was looked at (its SHA-256 is in the list). Others open their page
-  - The sidebar look (Discover, Library, Settings) comes with 0.20.0
-- [x] **Steam mods on the Mods tab:** a second sheet with the mods the game looks after by itself, from the Workshop and its own mods folder, with their state in the game. To look at only (asked for on December 28 2026)
-- [x] **Say why a zip will not work**, before it is added, and why the game refused a machine (asked for on December 28 2026)
 - [ ] **Clash warnings:** say when two mods are known not to work together
 - [ ] **Share the other loader's mods too:** name them in the crew code, with a link to each page. Never the files
 - [ ] **Turn all mods on or off**
