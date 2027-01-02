@@ -12,12 +12,13 @@ using System.Text.RegularExpressions;
 
 public class Guest
 {
-    public const string Version = "4.1.7", Page = "https://github.com/veilednet/DirtTownModLoader";
-    const string Url = Page + "/releases/download/v4.1.7/DirtTownModLoader_4.1.7.zip";
-    const string ZipHash = "d657b3ab307b13b81f8377df8770f6385509606c31dc9e58e806862c1ae46ff8";
-    const string DllHash = "90115d0d75cc6f46056d542453b0d03fa08b2d05c9fc9c0cb5353668b6a1c473";
+    public const string Version = "4.1.9", Page = "https://github.com/veilednet/DirtTownModLoader";
+    const string Url = Page + "/releases/download/v4.1.9/DirtTownModLoader_4.1.9.zip";
+    const string ZipHash = "2a9add408e30dd55a4c67322dbce42ac1ce6375f7c6a8b9a1211ae91e71bdd93";
+    const string DllHash = "a6d03c765f52e9a1c7c9e33de92f8cfb63431f683e4100442879018033cf62d4";
 
     readonly string dir, configs;
+    public string Configs { get { return configs; } }      // a file of settings for each of its mods
     public Guest(string game) { dir = Path.Combine(game, "mods", ".other-loader"); configs = Path.Combine(game, "mod_configs"); }
 
     string Dll { get { return Path.Combine(dir, "dtml.dll"); } }
@@ -67,12 +68,13 @@ public class Guest
     public const string Menu = "spawner", Luau = "extended luau";
     string Ini { get { return Path.Combine(configs, "mod_loader.ini"); } }
     // The loader takes "Extended_Luau" for "extended luau".
-    static string KeyOf(string line)
+    public static string KeyOf(string line)
     {
         int eq = line.IndexOf('=');
         if (eq < 1 || line.TrimStart().StartsWith("#") || line.TrimStart().StartsWith(";")) return "";
-        return string.Join(" ", line.Substring(0, eq).Split(new[] { ' ', '\t', '_' }, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+        return NameOf(line.Substring(0, eq));
     }
+    public static string NameOf(string key) { return string.Join(" ", key.TrimStart('\uFEFF').Split(new[] { ' ', '\t', '_' }, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant(); }
 
     // One of its on and off settings, as the loader reads it.
     public bool Has(string key)

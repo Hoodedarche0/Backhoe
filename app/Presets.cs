@@ -133,6 +133,36 @@ public class PresetStore
         return p;
     }
 
+    // ---- all of them off, and back on. The names of the ones that were on are kept until then.
+    string Memory { get { return Path.Combine(folder, "was-on.list"); } }
+    public List<ModInfo> Remembered()
+    {
+        try
+        {
+            if (!File.Exists(Memory)) return new List<ModInfo>();
+            var names = new HashSet<string>(File.ReadAllLines(Memory), StringComparer.OrdinalIgnoreCase);
+            return mods.List().Where(m => m.CanSwitch && !m.Works && names.Contains(m.Folder.TrimStart('_'))).ToList();
+        }
+        catch (IOException) { return new List<ModInfo>(); }
+        catch (UnauthorizedAccessException) { return new List<ModInfo>(); }
+    }
+
+    public string SwitchAll(bool on)
+    {
+        List<ModInfo> all = mods.List().Where(m => m.CanSwitch && m.Works != on).ToList(), which = on ? Remembered() : all;
+        // Nothing to go back to: all of them, but not one that crashed the game.
+        if (on && which.Count == 0) which = all.Where(m => !m.Crashed).ToList();
+        if (which.Count == 0) return "Nothing to turn " + (on ? "on." : "off.");
+        if (!on)
+        {
+            Directory.CreateDirectory(folder);
+            ModSettings.Put(Memory, System.Text.Encoding.UTF8.GetBytes(string.Join("\r\n", which.Select(m => m.Folder.TrimStart('_')))));
+        }
+        mods.SwitchAll(which, on);
+        if (on) Try(delegate { File.Delete(Memory); });
+        return which.Count + (which.Count == 1 ? " mod is " : " mods are ") + (on ? "on again." : "off. The same button turns " + (which.Count == 1 ? "it" : "them") + " back on.");
+    }
+
     static void Try(Action a) { try { a(); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
 
     void Do(PresetPlan p)

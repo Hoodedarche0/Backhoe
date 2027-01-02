@@ -93,15 +93,19 @@ class HealthWindow : NotesWindow
     readonly JobButton fix;
     readonly Lamp summary = new Lamp();
     List<HealthItem> items;
+    readonly Action<string> report;
 
-    public HealthWindow(Func<List<HealthItem>> check) : base("Health check", "What Backhoe found", "", 620, 500, Ui.R(20, 68, 580, 350))
+    public HealthWindow(Func<List<HealthItem>> check, Action<string> report) : base("Health check", "What Backhoe found", "", 620, 530, Ui.R(20, 68, 580, 350))
     {
         this.check = check;
+        this.report = report;
         summary.Bounds = Ui.R(20, 16, 576, 40);
         fix = new JobButton("", Look.Yellow) { Bounds = Ui.R(20, 430, 576, 52) };
         fix.Click += delegate { FixSelected(); };
         notes.List.SelectedIndexChanged += delegate { ShowButton(); };
-        Controls.AddRange(new Control[] { summary, fix });
+        var ask = new JobButton("Still stuck? Make a &report to send", Look.Quiet) { Bounds = Ui.R(20, 490, 576, 30) };
+        ask.Click += delegate { MakeReport(); };
+        Controls.AddRange(new Control[] { summary, fix, ask });
         Refill();
     }
 
@@ -112,6 +116,25 @@ class HealthWindow : NotesWindow
         summary.Show(bad == 0 ? "All good. Backhoe is ready." : bad == 1 ? "One thing needs a look." : bad + " things need a look.", bad > 0);
         Fill(items.Select(i => new Row { First = i.Text, Second = i.More ?? "", Good = i.Good }), items.FindIndex(i => !i.Good));
         ShowButton();
+    }
+
+    void MakeReport()
+    {
+        string zip;
+        using (var d = new SaveFileDialog { Title = "Save the report", Filter = "Zip (*.zip)|*.zip", FileName = "Backhoe report " + DateTime.Now.ToString("yyyy-MM-dd HH-mm", System.Globalization.CultureInfo.InvariantCulture) + ".zip", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) })
+        {
+            if (d.ShowDialog(this) != DialogResult.OK) return;
+            zip = d.FileName;
+        }
+        try { report(zip); }
+        catch (Exception e) { MessageBox.Show(this, "The report could not be made.\n\n" + e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        if (MessageBox.Show(this, "The report is saved. Nothing was sent.\n\nIt holds your versions, your list of mods, this health check and the logs of the two loaders. Backhoe took out your Windows name and Steam ID, but look inside before you share it.\n\nOpen Backhoe's page to ask for help? Anyone can read what you write there.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        try
+        {
+            Process.Start("explorer.exe", "/select,\"" + zip + "\"");
+            Process.Start(new ProcessStartInfo(Report.Page) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception) { MessageBox.Show(this, "The page could not be opened.\n\n" + Report.Page, Text, MessageBoxButtons.OK, MessageBoxIcon.Information); }
     }
 
     HealthItem Picked { get { int i = notes.List.SelectedIndex; return i >= 0 && i < items.Count ? items[i] : null; } }
@@ -451,13 +474,13 @@ class SettingsWindow : DirtWindow
 
     static int SheetHeight(int count) { return 24 + RowHeight * Math.Min(count, MostRows); }
 
-    public SettingsWindow(ModInfo mod, string folder, List<Setting> settings, bool playing) : base(mod.Name + " settings", 620, 68 + SheetHeight(settings.Count) + 116)
+    public SettingsWindow(ModInfo mod, string folder, List<Setting> settings, bool playing, string top = null, string otherText = null, Action<Form> other = null) : base(mod.Name + " settings", 620, 68 + SheetHeight(settings.Count) + 116)
     {
         this.folder = folder;
         this.settings = settings;
-        var top = new Lamp { Bounds = Ui.R(20, 16, 580, 40) };
-        top.Show(playing ? "Dirt Town is running. Changes count the next time it starts." : "Changes count the next time the game starts.", playing);
-        Controls.Add(top);
+        var lamp = new Lamp { Bounds = Ui.R(20, 16, 580, 40) };
+        lamp.Show(top ?? (playing ? "Dirt Town is running. Changes count the next time it starts." : "Changes count the next time the game starts."), playing && top == null);
+        Controls.Add(lamp);
 
         int sheet = SheetHeight(settings.Count);
         var paper = new Panel { Bounds = Ui.R(20, 68, 580, sheet), BackColor = Ui.Paper, AutoScroll = true };
@@ -487,13 +510,19 @@ class SettingsWindow : DirtWindow
         var normal = new JobButton("&Back to the mod's own settings", Look.Quiet) { Bounds = Ui.R(20, below + 62, 300, 32), Visible = settings.Any(s => s.Default != null) };
         normal.Click += delegate { foreach (Setting s in settings) if (s.Default != null) Put(s, s.Default); };
         Controls.AddRange(new Control[] { save, cancel, normal });
+        if (other != null)
+        {
+            var more = new JobButton(otherText, Look.Quiet) { Bounds = Ui.R(320, below + 62, 280, 32), TextAlign = ContentAlignment.MiddleRight };
+            more.Click += delegate { other(this); };
+            Controls.Add(more);
+        }
         AcceptButton = save;
     }
 
     static Control Box(Setting s)
     {
         if (s.Kind == SettingKind.Switch) return new CheckBox { Appearance = Appearance.Button, TextAlign = ContentAlignment.MiddleCenter, FlatStyle = FlatStyle.Flat, Font = Ui.BodyBold, ForeColor = Ui.Ink };
-        if (s.Kind == SettingKind.Text) return new TextBox { Font = Ui.NoteHeading, MaxLength = 60, ForeColor = Ui.Ink };
+        if (s.Kind == SettingKind.Text) return new TextBox { Font = Ui.NoteHeading, MaxLength = s.Most, ForeColor = Ui.Ink };
         return new NumericUpDown { Font = Ui.NoteHeading, Minimum = s.Min, Maximum = s.Max, TextAlign = HorizontalAlignment.Center, ForeColor = Ui.Ink };
     }
 

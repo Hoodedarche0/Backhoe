@@ -25,13 +25,15 @@ public class Setting
     public string Key, Label, Help = "", Value = "", Default;     // Default: null if the mod does not say
     public SettingKind Kind;
     public int Min = -1000000, Max = 1000000;
+    public int Most = 60;           // letters in a text
+    public string[] Words;          // how a switch is written, off and on, if not as 0 and 1. See OtherMods.cs
 
     public string Show(string v) { return v == "" ? "not set" : Kind != SettingKind.Switch ? v : v == "0" ? "off" : "on"; }
 
     // Null if a value is fine, or what is wrong with it.
     public string Problem(string v)
     {
-        if (Kind == SettingKind.Text) return v.Length > 60 ? "is too long" : v.Any(char.IsControl) || v.Any(c => c > 126) ? "has a letter that mods cannot read" : null;
+        if (Kind == SettingKind.Text) return v.Length > Most ? "is too long" : v.Any(char.IsControl) || v.Any(c => c > 126) ? "has a letter that mods cannot read" : null;
         int n;
         if (!int.TryParse(v, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out n)) return "is not a whole number";
         return n < Min || n > Max ? "must be " + Min + " to " + Max : null;

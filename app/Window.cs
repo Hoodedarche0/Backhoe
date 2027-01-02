@@ -27,7 +27,7 @@ class MainWindow : Form
     readonly Notes inGame;                              // the mods Dirt Town looks after by itself
     readonly JobButton showGame, showMine, steamPage, refreshGame;
     List<GameMod> gameMods = new List<GameMod>();
-    readonly JobButton backUp, restore, delete, openMods, addMod, getMods, preset, crew, health, remove, refreshSaves, refreshMods, showMe, play, updateMods, update, updateSwitch;
+    readonly JobButton backUp, restore, delete, openMods, allMods, addMod, getMods, preset, crew, health, remove, refreshSaves, refreshMods, showMe, play, updateMods, update, updateSwitch;
     readonly Label versionLine;
     Release newer;
     readonly Timer watch = new Timer(), roll = new Timer();
@@ -113,14 +113,16 @@ class MainWindow : Form
         preset = new JobButton("Pr&esets", Look.Dark) { Bounds = Ui.R(346, 346, 150, 54) };
         crew = new JobButton("S&hare mods", Look.Dark) { Bounds = Ui.R(507, 346, 149, 54) };
         preset.Click += delegate { using (var w = new PresetWindow(new PresetStore(mods), gameRunning)) w.ShowDialog(this); ReloadMods(); };
-        openMods = new JobButton("&Open the mods folder", Look.Quiet) { Bounds = Ui.R(24, 408, 200, 32) };
-        health = new JobButton("&Health check", Look.Quiet) { Bounds = Ui.R(476, 408, 180, 32), TextAlign = ContentAlignment.MiddleRight };
+        openMods = new JobButton("&Open the folder", Look.Quiet) { Bounds = Ui.R(24, 408, 142, 32) };
+        allMods = new JobButton("T&urn all off", Look.Quiet) { Bounds = Ui.R(172, 408, 150, 32), TextAlign = ContentAlignment.MiddleCenter };
+        allMods.Click += delegate { SwitchAll(); };
+        health = new JobButton("&Health check", Look.Quiet) { Bounds = Ui.R(532, 408, 124, 32), TextAlign = ContentAlignment.MiddleRight };
         showMe = new JobButton("Show me", Look.Yellow) { Bounds = Ui.R(526, 0, 130, 42), Visible = false };
         modStatus.Bounds = Ui.R(24, 0, 632, 40);
         addMod.Click += async delegate { await PickMods(); };
         updateMods = new JobButton("", Look.Yellow) { Bounds = Ui.R(346, 2, 164, 32), Visible = false };
         updateMods.Click += async delegate { await UpdateMods(newerMods.ToList(), "Update"); };
-        remove = new JobButton("&Remove the selected mod", Look.Quiet) { Bounds = Ui.R(240, 408, 200, 32), TextAlign = ContentAlignment.MiddleCenter };
+        remove = new JobButton("&Remove the selected mod", Look.Quiet) { Bounds = Ui.R(328, 408, 198, 32), TextAlign = ContentAlignment.MiddleCenter };
         remove.Click += async delegate { await RemoveSelected(); };
         modList.SelectedIndexChanged += delegate { UpdateState(); };
         crew.Click += async delegate
@@ -163,7 +165,7 @@ class MainWindow : Form
             e.Handled = e.SuppressKeyPress = true;
             Flip(modList.SelectedIndex);
         };
-        modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, getMods, preset, crew, openMods, remove, health });
+        modsPage.Controls.AddRange(new Control[] { showMe, modStatus, installed, addMod, getMods, preset, crew, openMods, allMods, remove, health });
         installed.Controls.Add(updateMods);
         refreshMods = new JobButton("Re&fresh", Look.Dark) { Bounds = Ui.R(522, 2, 100, 32) };
         refreshMods.Click += async delegate { await RefreshMods(); };
@@ -541,6 +543,7 @@ class MainWindow : Form
         status.Show(busy ? note : said != null && savesPage.Visible ? said : gameRunning ? "Dirt Town is running. Close the game to back up or restore." : soon ? "Steam is starting Dirt Town..." : note ?? "Ready. Dirt Town is closed.", gameRunning && !busy && !(said != null && savesPage.Visible));
         bool wait = (gameRunning || soon) && !loaderWarn;
         addMod.Enabled = updateMods.Enabled = ready && mods.GameFound;
+        allMods.Enabled = ready && mods.GameFound && modItems.Any(m => m.CanSwitch) && !inGame.Visible;
         remove.Enabled = ready && modList.SelectedIndex >= 0 && !inGame.Visible;
         int g = inGame.List.SelectedIndex;
         steamPage.Enabled = g >= 0 && g < gameMods.Count && gameMods[g].Steam != "";
@@ -620,9 +623,27 @@ class MainWindow : Form
         return new SettingsWindow(new ModInfo { Name = "Other loader", Version = "" }, "", list, gameRunning) { Keep = change => { foreach (var c in change) guest.Set(c.Key, c.Value == "1"); } };
     }
 
+    // The first part of a mod that has any. A second part is usually only its machines and things.
+    KeyValuePair<string, List<Setting>> OtherSettings(ModInfo m)
+    {
+        foreach (var part in m.Parts)
+        {
+            List<Setting> its = OtherMods.Settings(part.Value, mods.Guest.Configs, part.Key);
+            if (its.Count > 0) return new KeyValuePair<string, List<Setting>>(part.Key, its);
+        }
+        return new KeyValuePair<string, List<Setting>>("", new List<Setting>());
+    }
+
     SettingsWindow SettingsFor(ModInfo m)
     {
-        if (m.Guest) return GuestSettings();
+        if (m.Guest)
+        {
+            KeyValuePair<string, List<Setting>> its = OtherSettings(m);
+            if (its.Value.Count == 0) return GuestSettings();
+            string configs = mods.Guest.Configs;
+            return new SettingsWindow(m, "", its.Value, gameRunning, gameRunning ? "Dirt Town is running. Most changes count right away." : null, "&The other loader's settings", delegate(Form w) { using (var g = GuestSettings()) g.ShowDialog(w); })
+                { Keep = change => OtherMods.Save(its.Value, configs, its.Key, change) };
+        }
         string folder = Path.Combine(mods.ModsFolder, m.Folder);
         return new SettingsWindow(m, folder, ModSettings.Load(folder), gameRunning);
     }
@@ -633,6 +654,17 @@ class MainWindow : Form
         try { mods.Switch(modItems[i], !modItems[i].Works); }
         catch (Exception e) { Say("The mod could not be switched.\n\n" + e.Message, MessageBoxIcon.Warning); }
         ReloadMods();
+    }
+
+    // Off, and later the same ones on again. Handy to see whether a mod causes a problem.
+    void SwitchAll()
+    {
+        bool off = modItems.Any(m => m.Works && m.CanSwitch);
+        string said = null;
+        try { said = new PresetStore(mods).SwitchAll(!off); }
+        catch (Exception e) { Say("Nothing was changed.\n\n" + e.Message, MessageBoxIcon.Warning); }
+        ReloadMods();
+        if (said != null) Tell(said);
     }
 
     async Task RemoveSelected()
@@ -720,7 +752,7 @@ class MainWindow : Form
     {
         Guest guest = mods.Guest;
         List<string> trouble = null;
-        if (!await Work("Looking inside the zip...", delegate { trouble = ModZip.Trouble(zip, gameBuild); })) return;
+        if (!await Work("Looking inside the zip...", delegate { trouble = ModZip.Trouble(zip, gameBuild); trouble.AddRange(OtherMods.Lacks(zip, mods.List())); })) return;
         string ask = (trouble.Count > 0 ? "This will not work as it is:\n\n- " + string.Join("\n- ", trouble) + "\n\n" : "") + "Add " + Path.GetFileNameWithoutExtension(zip) + (trouble.Count > 0 ? " anyway" : "") + "?\n\n" +
             (guest.On ? "It runs through the other loader.\n\n" : "It needs veilednet's Dirt Town Mod Loader, which Backhoe can run for it. It is a free download from github.com/veilednet/DirtTownModLoader, and your Backhoe mods keep working.\n\n") +
             "Mods are programs that can do anything you can do on this PC. Only add mods from people you trust.";
@@ -738,12 +770,14 @@ class MainWindow : Form
 
     List<HealthItem> CheckHealth(List<ModInfo> found)
     {
-        return Health.Check(mods, found, gameBuild, Updater.Current, delegate { Process.Start(new ProcessStartInfo(Health.SetupPage) { UseShellExecute = true }); });
+        return Health.Check(mods, found, gameBuild, Updater.Current, page => Process.Start(new ProcessStartInfo(page) { UseShellExecute = true }));
     }
+
+    HealthWindow MakeHealth() { return new HealthWindow(() => CheckHealth(mods.List()), zip => Report.Make(zip, mods, gameBuild, Updater.Current, CheckHealth(mods.List()))); }
 
     void ShowHealth()
     {
-        using (var w = new HealthWindow(() => CheckHealth(mods.List()))) w.ShowDialog(this);
+        using (var w = MakeHealth()) w.ShowDialog(this);
         ReloadMods();
     }
 
@@ -762,7 +796,8 @@ class MainWindow : Form
         }
         if (how == "get") return new DiscoverWindow(mods, Catalog.BuiltIn());
         if (how == "other") return GuestSettings();
-        if (how == "health") return new HealthWindow(() => CheckHealth(mods.List()));
+        if (how == "health") return MakeHealth();
+        if (how == "other-mod") { ModInfo m = mods.List().FirstOrDefault(x => x.Guest && OtherSettings(x).Value.Count > 0); return m == null ? null : SettingsFor(m); }
         if (how == "news") return new NewsWindow("Backhoe 1.0.0 is ready. You have " + Updater.Current + ".", "This window closes, your saves are backed up, and Backhoe opens again. Your mods stay as they are.",
             "Version 1.0.0\r\n\r\n- A sample: this is where the changes are listed, in the words of whoever made them\r\n- A second change, to show what a list looks like\r\n\r\nVersion 0.99.0\r\n\r\n- Every version since the one you have is here, newest first", "Update");
         if (how == "presets") return new PresetWindow(new PresetStore(mods), false);
@@ -876,6 +911,7 @@ class MainWindow : Form
         loaderWarn = problem != null;
         HealthItem first = problem != null ? null : CheckHealth(found).FirstOrDefault(i => !i.Good);
         if (first != null) { loaderNote = first.Text; loaderWarn = true; }
+        allMods.Text = found.Any(m => m.Works && m.CanSwitch) ? "T&urn all off" : mods.GameFound && new PresetStore(mods).Remembered().Count > 0 ? "T&urn them back on" : "T&urn all on";
         openMods.Enabled = getMods.Enabled = preset.Enabled = crew.Enabled = mods.GameFound;
         int keep = modList.SelectedIndex, top = modList.TopIndex;
         modItems = found;

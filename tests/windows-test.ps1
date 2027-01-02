@@ -677,6 +677,86 @@ Set-Content $ini "# Enable the optional machine menu. Restart after changing thi
 Check 'its menu can be turned on' ((Run $app '--other-loader menu-on') -eq 0 -and (Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*spawner true*extended luau true*' }).Count -eq 1)
 Check 'and off, and stays off' ((Run $app '--other-loader menu-off') -eq 0 -and (Play) -eq 7 -and @(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*spawner false*' }).Count -eq 1)
 Check 'other lines stay' (@((Get-Content $ini) -like '# mine').Count -eq 1)
+# A mod that needs another one.
+function OtherSettings($arguments) { Run $app "$arguments `"$answer`"" | Out-Null; $l = Get-Content $answer; $l | ForEach-Object { Write-Host "    $_" }; return $l }
+New-Item "$game\mods\top-mod" -ItemType Directory | Out-Null
+Set-Content "$game\mods\top-mod\mod.toml" "name = `"Top mod`"`nversion = `"1.0`"`nrequires = [`"Base_Mod`"]`n`n[[setting]]`nname = `"Minutes to dry`"`ndefault = `"10`"`nhelp = `"How long it takes.`"`n`n[[setting]]`nname = `"dark color`"`ndefault = `"yes`"`n`n[[setting]]`nname = `"lift key`"`ndefault = `"PageUp`"`nhelp = `"Raises it.`""
+Check 'a missing one is pointed out' (@((Health) -like 'problem|Top mod needs Base_Mod, which is not here.*').Count -eq 1)
+Play | Out-Null
+Check 'the other loader agrees' (@(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*top-mod*base_mod*' }).Count -ge 1)
+Set-Content "$game\mods\top-mod\mod.toml" ((Get-Content "$game\mods\top-mod\mod.toml" -Raw).Replace('Base_Mod', 'dirttown_hand_tools'))
+Check 'a known one has a page to go to' (@((Health) -like 'problem|Top mod needs Hand Tools, which is not here.*Open its page').Count -eq 1)
+# It comes in a zip with two parts, as the real one does.
+Zip @{ 'dirttown_hand_tools/mod.toml' = "name = `"Hand Tools`"`nversion = `"0.5.0`""; 'hand_tools_items/mod.toml' = "name = `"Items`"" }
+Copy-Item $zip "$game\mods\_HandTools.zip"
+Check 'one that is off too' (@((Health) -like 'problem|Top mod needs *, which is off.*Turn it on').Count -eq 1)
+Health 'fix' | Out-Null
+Check 'and it can be turned on' ((Test-Path "$game\mods\HandTools.zip") -and @((Health) -like '*Top mod needs*').Count -eq 0)
+Play | Out-Null
+Check 'then the other loader is content' (@(Get-Content "$game\mods\modloader.log" | Where-Object { $_ -like '*skip top-mod*' }).Count -eq 0)
+New-Item "$game\mods\dirttown_hand_tools" -ItemType Directory | Out-Null
+Set-Content "$game\mods\dirttown_hand_tools\mod.toml" "name = `"Hand Tools`"`nversion = `"0.4.0`""
+Check 'one that is here twice is pointed out, and the older one goes' (@((Health) -like 'problem|Hand Tools is here twice.*Turn off dirttown_hand_tools').Count -eq 1)
+Health 'fix' | Out-Null
+Check 'with one click' ((Test-Path "$game\mods\_dirttown_hand_tools") -and @((Health) -like '*here twice*').Count -eq 0)
+Remove-Item "$game\mods\_dirttown_hand_tools" -Recurse
+# Two that do not go together, and two that change the same file.
+foreach ($m in @('concrete', 'Concrete', 'a'), @('paving', 'Paving: native asphalt edition', 'b')) {
+    New-Item "$game\mods\$($m[0])\override\machines" -ItemType Directory -Force | Out-Null
+    Set-Content "$game\mods\$($m[0])\mod.toml" "name = `"$($m[1])`"`nversion = `"1`""
+    Set-Content "$game\mods\$($m[0])\override\machines\x.toml" $m[2]
+}
+Play | Out-Null
+$l = Health
+Check 'two that clash are pointed out' (@($l -like 'problem|Concrete and Paving: native asphalt edition do not go together.*Turn off Paving*').Count -eq 1)
+Check 'and two that change the same file are mentioned' (@($l -like 'ok|Paving: native asphalt edition and Concrete change the same file of the game.*').Count -eq 1)
+Health 'fix' | Out-Null
+Check 'one click turns one off' ((Test-Path "$game\mods\_paving") -and @((Health) -like '*do not go together*').Count -eq 0)
+Remove-Item "$game\mods\_paving", "$game\mods\concrete" -Recurse
+# Its settings. The other loader wrote the file when the game started.
+$its = "$game\mod_configs\top-mod.ini"
+Get-Content $its | ForEach-Object { Write-Host "    $_" }
+Check 'the other loader wrote its settings file' (@((Get-Content $its) -match '^\s*minutes to dry\s*=\s*10').Count -eq 1)
+$l = OtherSettings '--other-settings top-mod'
+Check 'Backhoe shows them' ($l[0] -eq 'Minutes to dry|Text|10|10|How long it takes.' -and $l[1] -eq 'dark color|Switch|1|1|' -and $l[2] -eq 'lift key|Text|PageUp|PageUp|Raises it.')
+$rows = @(Get-Content $its).Count
+OtherSettings '--other-set top-mod "Minutes to dry" 25' | Out-Null
+OtherSettings '--other-set top-mod "dark color" 0' | Out-Null
+Check 'and changes only those lines' (@(Get-Content $its).Count -eq $rows -and @((Get-Content $its) -match '^Minutes to dry = 25').Count -eq 1 -and @((Get-Content $its) -match '^dark color = no').Count -eq 1)
+Play | Out-Null
+$l = OtherSettings '--other-settings top-mod'
+Check 'the other loader keeps them' ($l[0] -like '*|10|25|*' -and $l[1] -like '*|1|0|*')
+Check 'an empty or strange value is refused' ((OtherSettings '--other-set top-mod "lift key" ""') -like 'failed*' -and (OtherSettings '--other-set top-mod "lift key" "a # b"') -like 'failed*' -and (OtherSettings '--other-set top-mod "other" 1') -like 'failed*')
+Remove-Item $its
+OtherSettings '--other-set top-mod "lift key" F7' | Out-Null
+Play | Out-Null
+$l = OtherSettings '--other-settings top-mod'
+Check 'it also works before the file is there' ($l[0] -like '*|10|10|*' -and $l[2] -like '*|PageUp|F7|*')
+$picture = Join-Path $env:TEMP "window.png"
+Check 'their settings window opens' ((Run $app "--screenshot `"$picture`" other-mod") -eq 0)
+Write-Host "PICTURE $([Convert]::ToBase64String([IO.File]::ReadAllBytes($picture)))"
+
+# ---- All mods off, and the same ones on again.
+Run $app '--mod-off top-mod' | Out-Null
+$was = (ListMods) -join "`n"
+Check 'all mods can be turned off' ((Run $app '--all-mods off') -eq 0 -and (Play) -eq 4 -and @((ListMods) -like '*|On*').Count -eq 0)
+Check 'and back to how they were' ((Run $app '--all-mods on') -eq 0 -and (Play) -eq 7 -and ((ListMods) -join "`n") -eq $was)
+$playing = Start-Process "$game\dirttown.exe" -PassThru
+Start-Sleep 1
+Check 'not while the game runs' ((Run $app '--all-mods off') -eq 1 -and ((ListMods) -join "`n") -eq $was)
+$playing.WaitForExit()
+
+# ---- A report to send along with a question.
+$report = Join-Path $env:TEMP 'report.zip'
+Remove-Item $report -ErrorAction SilentlyContinue
+Add-Content "$game\mods\modloader.log" "opened C:\Users\Some Person\AppData\Roaming\Dirt Town\84216643\mods for 76561198000000001 on $env:COMPUTERNAME by $env:USERNAME"
+Check 'a report can be made' ((Run $app "--report `"$report`"") -eq 0)
+Expand-Archive $report "$env:TEMP\report" -Force
+$text = (Get-ChildItem "$env:TEMP\report" | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
+(Get-Content "$env:TEMP\report\report.txt") | ForEach-Object { Write-Host "    $_" }
+Check 'with the versions, the mods, the health check and both logs' ($text -like '*Backhoe*0123456789ab*MODS*Their mod*HEALTH CHECK*' -and (Test-Path "$env:TEMP\report\mod-loader.log") -and (Test-Path "$env:TEMP\report\modloader.log"))
+Check 'and without names and numbers of people' ($text -like '*Users\someone\AppData\Roaming\Dirt Town\account\mods for steam-id on someone by someone*' -and $text -notmatch "Some Person|84216643|7656119|$([regex]::Escape($env:COMPUTERNAME))")
+Remove-Item $report, "$env:TEMP\report", "$game\mods\top-mod", "$game\mods\_top-mod", "$game\mods\HandTools.zip" -Recurse -ErrorAction SilentlyContinue
 # A machine packed for the game's own mods folder.
 $toml = "format = 2`nid = `"layer`"`nname = `"Layer 5`"`nversion = 18`n`n[[item]]`nid = `"layer`"`nfile = `"layer.toml`""
 Zip @{ 'README.txt' = 'r'; 'layer/mod.toml' = $toml; 'layer/layer.mesh' = 'mesh' }

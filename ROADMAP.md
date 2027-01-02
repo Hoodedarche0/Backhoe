@@ -74,14 +74,14 @@
 - [x] What is new, before updating
 - [x] A warning on Play when the game was updated and the mods were not
 
-## Next: 0.19.0
+## Done in 0.19.0
 
-- [ ] **Missing mods:** some mods need another one, such as Concrete and Asphalt, which needs Hand Tools. Say which one is missing or off
-- [ ] **Settings for the other loader's mods,** in the same Settings window
-- [ ] **Newer other loader:** 4.1.9 instead of 4.1.7
-- [ ] **Clash warnings:** say when two mods are known not to work together
-- [ ] **Turn all mods on or off**
-- [ ] **Report a problem:** one button that makes a zip with the loader log, the mod list and the game version. No names and no Steam IDs
+- [x] **Missing mods:** some mods need another one, such as Concrete and Asphalt, which needs Hand Tools. Say which one is missing or off
+- [x] **Settings for the other loader's mods,** in the same Settings window
+- [x] **Newer other loader:** 4.1.9 instead of 4.1.7
+- [x] **Clash warnings:** say when two mods are known not to work together
+- [x] **Turn all mods on or off**
+- [x] **Report a problem:** one button that makes a zip with the loader log, the mod list and the game version. No names and no Steam IDs
 
 ## 0.20.0: how it looks
 

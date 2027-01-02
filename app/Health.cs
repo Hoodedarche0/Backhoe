@@ -16,12 +16,12 @@ public static class Health
     public const string SetupPage = "https://github.com/Hoodedarche0/Backhoe/releases/latest";
 
     // build: the game's 12 digits, "" if they could not be read, null if nobody has looked yet.
-    public static List<HealthItem> Check(ModStore store, List<ModInfo> mods, string build, Version app, Action openSetupPage)
+    public static List<HealthItem> Check(ModStore store, List<ModInfo> mods, string build, Version app, Action<string> openPage)
     {
         var list = new List<HealthItem>();
         if (!store.GameFound)
         {
-            Bad(list, "The Dirt Town folder was not found.", "Run BackhoeSetup.exe again and choose the folder.", "Get the setup", openSetupPage);
+            Bad(list, "The Dirt Town folder was not found.", "Run BackhoeSetup.exe again and choose the folder.", "Get the setup", openPage == null ? (Action)null : delegate { openPage(SetupPage); });
             return list;
         }
         Good(list, "Dirt Town was found.", "");
@@ -39,8 +39,10 @@ public static class Health
 
         Guest guest = store.Guest;
         if (guest.Crashed) Bad(list, "The other loader crashed the game, so it was turned off.", "The game crashed while it was starting. Mods that need it do nothing.", "Turn it on again", guest.TurnOn);
-        else if (guest.On && guest.Old) Bad(list, "The other loader is not the version this Backhoe goes with.", "Mods that need it may not work. The right one, " + Guest.Version + ", comes from its GitHub page.", "Get the right one", guest.TurnOn);
+        else if (guest.On && guest.Old) Bad(list, "The other loader is not the version this Backhoe goes with.", "That is normal after a Backhoe update. The right one, " + Guest.Version + ", comes from its GitHub page.", "Get the right one", guest.TurnOn);
         else if (guest.On) list.Add(new HealthItem { Good = true, Text = "Mods made for the other loader can run.", More = "Dirt Town Mod Loader " + Guest.Version + " by veilednet, unchanged.", FixText = "Turn it off", Fix = guest.TurnOff });
+
+        if (guest.On) OtherMods.Check(store, mods, list, openPage);
 
         List<string> needy = mods.Where(m => m.Guest && m.Works && m.WantsLuau).Select(m => m.Name).ToList();
         if (needy.Count > 0 && !guest.Has(Guest.Luau)) Bad(list, string.Join(", ", needy) + (needy.Count == 1 ? " needs" : " need") + " extended Luau, which is off.", "Parts of the mod do nothing without it. It also gives more access to the scripts of anyone whose game you join, so only join people you trust.", "Turn it on", delegate { guest.Set(Guest.Luau, true); });
@@ -84,6 +86,6 @@ public static class Health
         return list;
     }
 
-    static void Good(List<HealthItem> l, string text, string more) { l.Add(new HealthItem { Good = true, Text = text, More = more }); }
-    static void Bad(List<HealthItem> l, string text, string more, string fixText, Action fix) { l.Add(new HealthItem { Text = text, More = more, FixText = fixText, Fix = fix }); }
+    public static void Good(List<HealthItem> l, string text, string more) { l.Add(new HealthItem { Good = true, Text = text, More = more }); }
+    public static void Bad(List<HealthItem> l, string text, string more, string fixText, Action fix) { l.Add(new HealthItem { Text = text, More = more, FixText = fixText, Fix = fix }); }
 }

@@ -7,6 +7,7 @@
 //                         --update | --check-for-update <file.txt> | --read-release <file.json> <file.txt> | --verify-setup <file.exe> <sha256> <version>
 //                         --presets <answer.txt> | --preset-save <name> | --preset-use <name> <answer.txt> | --preset-delete <name>
 //                         --before-play <answer.txt> | --remove-mod <folder> | --read-notes <file.json> <from> <to> <answer.txt>
+//                         --all-mods <on | off> | --report <file.zip> | --other-settings <mod> <answer.txt> | --other-set <mod> <setting> <value> <answer.txt>
 // Exit codes: 0 done, 1 refused or failed.
 using System;
 using System.Collections.Generic;
@@ -22,7 +23,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Backhoe Mod Manager")]
 [assembly: AssemblyProduct("Backhoe Mod Manager")]
 [assembly: AssemblyCompany("StressfulGengar")]
-[assembly: AssemblyVersion("0.18.0.0")]
+[assembly: AssemblyVersion("0.19.0.0")]
 
 static class Program
 {
@@ -231,6 +232,29 @@ static class Program
             Func<List<HealthItem>> look = () => Health.Check(mods, mods.List(), build, Updater.Current, null);
             if (args.Length > 2) foreach (HealthItem i in look()) if (!i.Good && i.Fix != null) i.Fix();
             File.WriteAllLines(args[1], look().Select(i => (i.Good ? "ok|" : "problem|") + i.Text + "|" + i.More + "|" + i.FixText));
+            return 0;
+        }
+        if (args[0] == "--all-mods" && args.Length == 2) { new PresetStore(new ModStore()).SwitchAll(args[1] == "on"); return 0; }
+        if (args[0] == "--report" && args.Length == 2)
+        {
+            var mods = new ModStore();
+            string build = mods.GameBuild();
+            Report.Make(args[1], mods, build, Updater.Current, Health.Check(mods, mods.List(), build, Updater.Current, null));
+            return 0;
+        }
+        if ((args[0] == "--other-settings" && args.Length == 3) || (args[0] == "--other-set" && args.Length == 5))
+        {
+            string answer;
+            try
+            {
+                var mods = new ModStore();
+                string[] toml = mods.List().First(m => m.Parts.ContainsKey(args[1])).Parts[args[1]];
+                Func<List<Setting>> read = () => OtherMods.Settings(toml, mods.Guest.Configs, args[1]);
+                if (args[0] == "--other-set") OtherMods.Save(read(), mods.Guest.Configs, args[1], new Dictionary<string, string> { { args[2], args[3] } });
+                answer = string.Join("\r\n", read().Select(s => s.Key + "|" + s.Kind + "|" + s.Default + "|" + s.Value + "|" + s.Help));
+            }
+            catch (Exception e) { answer = "failed: " + e.Message; }
+            File.WriteAllText(args[args.Length - 1], answer);
             return 0;
         }
         if (args[0] == "--update")

@@ -108,7 +108,11 @@ Neither holds anything about you or your PC. Comparing a code never downloads or
 
 ## Health check
 
-If something is wrong, the top of the **Mods** tab says so. Click **Show me** or **Health check** for the list. Backhoe can fix some problems for you, such as a mod in the wrong folder.
+If something is wrong, the top of the **Mods** tab says so. Click **Show me** or **Health check** for the list. Backhoe can fix some problems for you, such as a mod in the wrong folder. It also says when a mod needs another one that is missing or off, when one is there twice, and when two are known not to go together.
+
+To see whether a mod causes a problem, click **Turn all off** on the Mods tab and play. The same button turns the same ones back on.
+
+**Still stuck?** In the Health check, click **Make a report to send**. It saves a zip with your versions, your list of mods, the health check and the logs of the two loaders. Nothing is sent by itself. Backhoe takes out your Windows name and Steam ID, but look inside before you share it.
 
 ## Updates
 
@@ -136,7 +140,8 @@ Some mods, such as ROADZILLA, are made for [Dirt Town Mod Loader](https://github
 - Machines packed for the game's own MODS page work the same way: drop the .zip, and Backhoe puts them where the game looks
 - Do not copy that loader's `version.dll` into the game yourself. It would take Backhoe's place
 - Machines also have a switch in the game, on the **MODS** page of its main menu. Both have to be on
-- Its F10 machine menu starts off. To use it, click **Settings** next to one of these mods
+- Click **Settings** next to one of these mods to change its keys and other settings. Most count right away, even while you play
+- Its F10 machine menu starts off. To use it, click **Settings** next to one of these mods, then **The other loader's settings**
 - Some of these mods need its **extended Luau** setting. Backhoe tells you and offers to turn it on. It also gives more access to the scripts of anyone whose game you join, so only join people you trust
 - Its author says that playing online with these mods is not supported yet
 - To stop using it, click **Turn it off** in the Health check. Machines it added to the game stay there: switch them off on the game's MODS page

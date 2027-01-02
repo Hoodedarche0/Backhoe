@@ -1,0 +1,33 @@
+name: Something does not work
+description: Ask for help with Backhoe or one of its mods
+title: "Problem: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Open **Health check** in Backhoe first. It can fix some problems for you.
+
+        This page is public, so please do not write anything private in it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: In Backhoe, click Health check, then "Make a report to send". Look inside the zip, then drop it here.
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen with all mods off?
+      description: The Mods tab has a button for that. It can turn the same ones back on.
+      options:
+        - It stops when the mods are off
+        - It still happens
+        - I have not tried
+    validations:
+      required: true

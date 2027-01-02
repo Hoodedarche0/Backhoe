@@ -22,6 +22,8 @@ public class ModInfo
     public List<string> Machines = new List<string>();     // the ids of the machines it hands to the game
     public bool OffInGame;   // a machine that is switched off on the game's own MODS page
     public string Refused;   // why the game would not load the machine the last time, or null
+    // The parts of a mod for the other loader: the names that loader knows them by, and their mod.toml.
+    public Dictionary<string, string[]> Parts = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
     public bool Unzipped;    // the mod is somewhere deep inside: someone unzipped a download here by hand
     public List<string> GameBuilds = new List<string>();   // the game versions it says it is for, if it says
 }
@@ -199,9 +201,11 @@ public class ModStore
         if (!toml && !Directory.GetFiles(dir, "*.dll").Any(d => KindOf(d) == ModKind.Other)) return null;
         if (!toml && Directory.GetFiles(dir, "*.dll").Any(d => KindOf(d) == ModKind.Ours)) return null;
         var m = new ModInfo { Folder = folder, Name = name, Version = "", OtherLoader = true, Guest = true, Works = !off, CanSwitch = true, State = off ? "Off" : "On, through the other loader" };
-        ReadToml(ReadIni(Path.Combine(dir, "mod.toml")), m);
-        m.WantsLuau = Guest.Wants(string.Join("\n", ReadIni(Path.Combine(dir, "mod.toml"))));
-        m.Misplaced = ModZip.Machine(ReadIni(Path.Combine(dir, "mod.toml"))) != null;
+        string[] about = ReadIni(Path.Combine(dir, "mod.toml"));
+        ReadToml(about, m);
+        m.Parts[name] = about;
+        m.WantsLuau = Guest.Wants(string.Join("\n", about));
+        m.Misplaced = ModZip.Machine(about) != null;
         string official = Path.Combine(dir, "official");
         if (Directory.Exists(official)) m.Machines.AddRange(Directory.GetDirectories(official).Select(d => Path.GetFileName(d)));
         return m;
@@ -285,6 +289,23 @@ public class ModStore
         if (Directory.EnumerateFileSystemEntries(old).Any())
             Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(old, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
         else Directory.Delete(old);
+    }
+
+    // Turns several mods on or off: all of them, or none if one cannot be.
+    public void SwitchAll(List<ModInfo> which, bool on)
+    {
+        if (which.Any(m => m.Guest) && SaveStore.GameIsRunning()) throw new IOException("Dirt Town is running. Close the game first.");
+        var done = new List<string>();
+        try { foreach (ModInfo m in which) { Switch(m, on); done.Add(m.Folder); } }
+        catch (Exception)
+        {
+            foreach (string folder in done)
+            {
+                ModInfo back = List().FirstOrDefault(m => m.Folder.TrimStart('_').Equals(folder.TrimStart('_'), StringComparison.OrdinalIgnoreCase));
+                try { if (back != null) Switch(back, !on); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+            throw;
+        }
     }
 
     public List<Setting> Settings(string folder) { return ModSettings.Load(Path.Combine(ModsFolder, folder)); }

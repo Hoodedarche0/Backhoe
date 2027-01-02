@@ -203,10 +203,21 @@ public static class ModZip
         {
             using (ZipArchive z = ZipFile.OpenRead(zip))
             {
-                ZipArchiveEntry e = z.Entries.Take(MaxFiles).Where(f => Path.GetFileName(PathOf(f)).Equals("mod.toml", StringComparison.OrdinalIgnoreCase) && f.Length < 65536).OrderBy(f => f.FullName.Length).FirstOrDefault();
+                ZipArchiveEntry e = z.Entries.Take(MaxFiles).Where(f => Path.GetFileName(PathOf(f)).Equals("mod.toml", StringComparison.OrdinalIgnoreCase) && f.Length < 65536)
+                    .OrderBy(f => InOfficial(PathOf(f))).ThenBy(f => PathOf(f).Count(c => c == '/')).ThenByDescending(f => f.Length).FirstOrDefault();    // the biggest is the mod, a small one beside it only its things
                 if (e != null) ModStore.ReadToml(Lines(e), m);
                 m.WantsLuau = z.Entries.Take(MaxFiles).Any(f => Path.GetFileName(PathOf(f)).Equals("mod.toml", StringComparison.OrdinalIgnoreCase) && f.Length < 65536 && Guest.Wants(string.Join("\n", Lines(f))));
                 m.Misplaced = MachineParts(z).Count > 0;
+                // The other loader goes by the name of the folder, or of the zip if there is none.
+                string found = null;
+                foreach (ZipArchiveEntry f in z.Entries.Take(MaxFiles).Where(f => Path.GetFileName(PathOf(f)).Equals("mod.toml", StringComparison.OrdinalIgnoreCase) && f.Length < 65536 && !InOfficial(PathOf(f))).OrderBy(f => f.FullName.Length))
+                {
+                    string inside = PathOf(f).Substring(0, PathOf(f).Length - "mod.toml".Length);
+                    if (found == "") break;             // the whole zip is one mod
+                    string part = inside == "" ? Path.GetFileNameWithoutExtension(zip).TrimStart('_') : inside.TrimEnd('/').Split('/').Last();
+                    if (!m.Parts.ContainsKey(part) && m.Parts.Count < MaxMods) m.Parts[part] = Lines(f).ToArray();
+                    found = inside;
+                }
                 foreach (ZipArchiveEntry f in z.Entries.Where(f => InOfficial(PathOf(f)))) m.Machines.Add(PathOf(f).Split('/').Reverse().ElementAt(1));
             }
         }
